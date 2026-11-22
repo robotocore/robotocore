@@ -373,10 +373,12 @@ impl IamHandler {
         let path = get_param(req, "Path").unwrap_or_else(|| "/".into());
         let state = self.get_state(req.account);
         if state.get_user(&username).is_some() {
+            // The fork's EntityAlreadyExists(f"User {user_name} already
+            // exists") — no prefix, no period (iam/models.py:2658).
             return err(
                 409,
                 "EntityAlreadyExists",
-                &format!("User with name {} already exists.", username),
+                &format!("User {username} already exists"),
             );
         }
         let user = Arc::new(User::with_path(req.account, username.clone(), path));
@@ -1419,7 +1421,9 @@ impl IamHandler {
             return err(
                 409,
                 "EntityAlreadyExists",
-                &format!("A group with the name {} already exists.", group_name),
+                // The fork: EntityAlreadyExists(f"Group {group_name} already
+                // exists") — no prefix, no period (iam/models.py:2568).
+                &format!("Group {group_name} already exists"),
             );
         }
         let group = Arc::new(Group::with_path(req.account, group_name, path));
