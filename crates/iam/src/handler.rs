@@ -1918,7 +1918,9 @@ impl IamHandler {
             return err(
                 409,
                 "EntityAlreadyExists",
-                &format!("A policy called {} already exists.", policy_name),
+                &format!(
+                    "A policy called {policy_name} already exists. Duplicate names are not allowed."
+                ),
             );
         }
         let policy = Arc::new(Policy::full(
@@ -1942,7 +1944,14 @@ impl IamHandler {
         let state = self.get_state(req.account);
         match state.get_policy(&arn) {
             Some(policy) => {
-                let body = self.policy_xml(&policy, true);
+                let mut body = self.policy_xml(&policy, true);
+                // The fork's get_policy always carries the Tags member —
+                // the dataclass default [] renders even when nothing is
+                // attached (census P1/P6; create_policy does NOT ride it,
+                // its response is tag-free in both engines).
+                if policy.tags.read().is_empty() {
+                    body.push_str("<Tags></Tags>");
+                }
                 AwsResponse::xml(200, "GetPolicy", format!("<Policy>{}</Policy>", body))
             }
             None => err(404, "NoSuchEntity", &format!("Policy {arn} not found")),
