@@ -1864,7 +1864,7 @@ impl IamHandler {
     // Policies
     // =====================================================================
 
-    fn policy_xml(&self, policy: &Policy, include_tags: bool) -> String {
+    fn policy_xml(&self, policy: &Policy, include_tags: bool, show_description: bool) -> String {
         let attachments = self.policy_attachments(policy);
         let mut s = format!(
             "<PolicyName>{}</PolicyName><PolicyId>{}</PolicyId><Arn>{}</Arn><Path>{}</Path><DefaultVersionId>{}</DefaultVersionId><AttachmentCount>{}</AttachmentCount><IsAttachable>true</IsAttachable>",
@@ -1875,7 +1875,11 @@ impl IamHandler {
             (*policy.default_version_id.read()).clone(),
             attachments
         );
-        {
+        // The fork's RESPONSE_KEY_PATH_TO_TRANSFORMER (iam/responses.py:
+        // 19-36) drops Description on the CreatePolicy and ListPolicies
+        // members entirely (never_return) and renders it only when
+        // non-empty on GetPolicy (return_if_not_empty).
+        if show_description {
             let d = policy.description.read();
             if !d.is_empty() {
                 s.push_str(&format!("<Description>{}</Description>", xml_escape(&d)));
@@ -1935,7 +1939,10 @@ impl IamHandler {
             .policies
             .write()
             .insert(policy.policy_name.clone(), policy.clone());
-        let body = self.policy_xml(&policy, true);
+        // CreatePolicyResponse.Policy.Description is a never_return
+        // transformer in the fork (responses.py:20) — create legs carry
+        // no Description even when one was passed.
+        let body = self.policy_xml(&policy, true, false);
         AwsResponse::xml(200, "CreatePolicy", format!("<Policy>{}</Policy>", body))
     }
 
@@ -1944,11 +1951,14 @@ impl IamHandler {
         let state = self.get_state(req.account);
         match state.get_policy(&arn) {
             Some(policy) => {
-                let mut body = self.policy_xml(&policy, true);
+                let mut body = self.policy_xml(&policy, true, true);
                 // The fork's get_policy always carries the Tags member —
-                // the dataclass default [] renders even when nothing is
-                // attached (census P1/P6; create_policy does NOT ride it,
-                // its response is tag-free in both engines).
+                // the tag_list_type property + the GetPolicyResponse's
+                // spot in RESPONSE_KEY_PATH_TO_TRANSFORMER (no
+                // never_return there, iam/responses.py:26) render the
+                // shape's [] default even when nothing is attached
+                // (census P1/P6; create_policy does NOT ride it, its
+                // response is tag-free in both engines).
                 if policy.tags.read().is_empty() {
                     body.push_str("<Tags></Tags>");
                 }
@@ -2016,7 +2026,7 @@ impl IamHandler {
             if let Some(policy) = state.get_policy(name) {
                 body.push_str(&format!(
                     "<member>{}</member>",
-                    self.policy_xml(&policy, false)
+                    self.policy_xml(&policy, false, false)
                 ));
             }
         }
@@ -2551,7 +2561,7 @@ impl IamHandler {
             for policy in state.policies.read().values() {
                 managed.push_str(&format!(
                     "<member>{}</member>",
-                    self.policy_xml(policy, false)
+                    self.policy_xml(policy, false, false)
                 ));
             }
         }
