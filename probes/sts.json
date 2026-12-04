@@ -1,8 +1,8 @@
 {
   "service": "sts",
-  "generated_at": "2026-11-13T01:23:13.753161+00:00",
+  "generated_at": "2026-11-22T01:45:51.640269+00:00",
   "impl_fingerprint": {
-    "src/core/services/sts.rs": "888ded37c2fdf54497737dc742c524820137a556309580d0946b03549c4cec27"
+    "src/core/services/sts.rs": "3e81cdd035b748576244ca9742eb01f5ce7998d6e2c8bbcdb84464534061ccf7"
   },
   "endpoint": "http://localhost:4566",
   "counts": {
