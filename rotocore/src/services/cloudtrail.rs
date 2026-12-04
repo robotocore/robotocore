@@ -196,12 +196,26 @@ fn trail_status_description(t: &Trail) -> Value {
         "TimeLoggingStarted": "",
         "TimeLoggingStopped": "",
     });
+    // The fork's TrailStatus.description (models.py:63-71):
+    // StartLoggingTime/StopLoggingTime ride the epoch double and
+    // TimeLoggingStarted/Stopped carry iso_8601_datetime_without_
+    // _milliseconds stamps ("2026-12-04T05:27:51Z").
+    let iso = |epoch: i64| {
+        let stamp = chrono::DateTime::from_timestamp(epoch as i64, 0)
+            .unwrap_or_else(chrono::Utc::now)
+            .with_timezone(&chrono::Utc);
+        stamp.format("%Y-%m-%dT%H:%M:%SZ").to_string()
+    };
     if t.is_logging {
-        desc["StartLoggingTime"] = json!(t.started_epoch.unwrap_or_else(epoch_now));
-        desc["LatestDeliveryTime"] = json!(epoch_now());
+        desc["StartLoggingTime"] = json!(t.started_epoch.unwrap_or_else(epoch_now) as f64);
+        desc["LatestDeliveryTime"] = json!(epoch_now() as f64);
+        if let Some(started) = t.started_epoch {
+            desc["TimeLoggingStarted"] = json!(iso(started));
+        }
     }
     if let Some(stop) = t.stopped_epoch {
-        desc["StopLoggingTime"] = json!(stop);
+        desc["StopLoggingTime"] = json!(stop as f64);
+        desc["TimeLoggingStopped"] = json!(iso(stop));
     }
     desc
 }
@@ -984,7 +998,16 @@ fn create_trail(
     let description = trail_description(&trail, req.account, false);
     let arn = trail_arn(&trail.region, req.account, &name);
     with_scope(slot, req, |st| {
-        st.trails.push(trail);
+        // The fork stores trails in a dict keyed by name
+        // (models.py:291 `self.trails[name] = trail`) — a re-create with
+        // the same name REPLACES the record (census T1b: a dup create is
+        // a silent 200 whose list member stays singular).
+        match st.trails.iter().position(|t| t.name == name) {
+            Some(idx) => {
+                st.trails[idx] = trail;
+            }
+            None => st.trails.push(trail),
+        }
         if let Some(arr) = tags_list.as_array() {
             let entry = st.audit.tags.entry(arn.clone()).or_default();
             for t in arr {
@@ -1016,7 +1039,10 @@ fn get_trail(
     let account = req.account;
     match find_trail(slot, account, &req.region, &name) {
         Some(t) => Ok(ok_json(
-            json!({ "Trail": trail_description(&t, account, true) }),
+            // moto's get_trail arm renders trail.description() — no
+            // include-region: HomeRegion only rides the list arms
+            // (cloudtrail/responses.py:56-57).
+            json!({ "Trail": trail_description(&t, account, false) }),
         )),
         None => Err(not_found_trail(account, &name)),
     }
@@ -1748,7 +1774,10 @@ mod tests {
             &ctx.req("GetTrail", json!({ "Name": "wt-trail" })),
         ));
         assert_eq!(got["Trail"]["Name"], "wt-trail");
-        assert!(got["Trail"]["HomeRegion"].as_str().is_some());
+        // moto's get_trail renders trail.description() — no HomeRegion
+        // (cloudtrail/responses.py:56-57); HomeRegion only rides the
+        // list arms. Census T1-get pins that.
+        assert!(got["Trail"].get("HomeRegion").is_none());
 
         // Start/stop logging flips IsLogging.
         dispatch(&ctx.req("StartLogging", json!({ "Name": "wt-trail" })));
@@ -1761,12 +1790,32 @@ mod tests {
             &ctx.req("GetTrailStatus", json!({ "Name": "wt-trail" })),
         ));
         assert_eq!(st["IsLogging"], false);
+        // TrailStatus.description (models.py:63-71): StopLoggingTime
+        // rides the stamp and TimeLoggingStopped carries the
+        // iso_8601 no-milliseconds form.
+        assert!(st["StopLoggingTime"].as_f64().is_some());
+        assert_eq!(st["TimeLoggingStopped"].as_str().unwrap().len(), 20);
 
         dispatch(&ctx.req("DeleteTrail", json!({ "Name": "wt-trail" })));
         let gone = dispatch(&ctx.req("GetTrail", json!({ "Name": "wt-trail" })));
         assert_eq!(gone.status, 400);
         let e = parsed(&gone);
         assert_eq!(e["__type"], "TrailNotFoundException");
+    }
+
+    /// The fork stores trails in a name-keyed dict — a duplicate
+    /// CreateTrail REPLACES the record (census T1b: silent 200), so
+    /// ListTrails never duplicates a name (the twin's Vec used to
+    /// double-push).
+    #[test]
+    fn duplicate_create_replaces_and_lists_once() {
+        let ctx = fresh_ctx();
+        create_trail(&ctx, "dup-trail");
+        create_trail(&ctx, "dup-trail");
+        let listed = parsed(&dispatch(&ctx.req("ListTrails", json!({}))));
+        let trails = listed["Trails"].as_array().unwrap();
+        assert_eq!(trails.len(), 1);
+        assert_eq!(trails[0]["Name"], "dup-trail");
     }
 
     #[test]

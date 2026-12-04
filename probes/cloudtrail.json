@@ -1,6 +1,11 @@
 {
   "service": "cloudtrail",
-  "generated_at": "2026-11-01T17:08:06.113313+00:00",
+  "generated_at": "2026-12-04T05:38:07.981104+00:00",
+  "impl_fingerprint": {
+    "rotocore/src/services/cloudtrail.rs": "be0f07bb81c7b5bb82f47243a1ee4d2d44c544950a8b5b70d58138ad5adfbad1",
+    "rotocore/src/services/cloudtrail/": "absent",
+    "crates/cloudtrail/src/": "absent"
+  },
   "endpoint": "http://localhost:4566",
   "counts": {
     "working": 60,
@@ -310,10 +315,5 @@
       "status": "working",
       "message": "likely implemented (TrailNotFoundException: Unknown trail: probe-test-value for the user: 123456789012)"
     }
-  ],
-  "impl_fingerprint": {
-    "rotocore/src/services/cloudtrail.rs": "07aa32279388a81016dd58349844c0f32d693a227714e3d380fb7709cb11dcd2",
-    "rotocore/src/services/cloudtrail/": "absent",
-    "crates/cloudtrail/src/": "absent"
-  }
+  ]
 }
