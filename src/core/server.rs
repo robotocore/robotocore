@@ -3277,6 +3277,15 @@ fn extract_service(
         query_string: uri.query().unwrap_or("").to_string(),
         headers: header_pairs,
     };
+    // The IMDS surface (moto/instance_metadata): /latest/api/token and
+    // /latest/meta-data/… ride by path — the unsigned harness calls
+    // carry no signature, no X-Amz-Target and no service marker. This
+    // branch MUST pre-empt route_to_service: the s3 path matcher sees
+    // any /segment/shape as bucket/key and answers NoSuchBucket (the
+    // drift the IMDS census measured on the pre-port twin).
+    if uri.path().starts_with("/latest/meta-data/") || uri.path() == "/latest/api/token" {
+        return Ok("instance-metadata".to_string());
+    }
     if let Some(service) = route_to_service(&router_req) {
         // route_to_service defaults any unsigned form post on `/` to STS
         // (it cannot see the body). When the body names a concrete non-STS
@@ -3310,6 +3319,15 @@ fn extract_service(
                 return Ok(service.to_lowercase());
             }
         }
+    }
+
+    // The IMDS surface (moto/instance_metadata): /latest/api/token and
+    // /latest/meta-data/… ride by path — the unsigned harness calls
+    // carry no signature, no X-Amz-Target and no service marker, so
+    // this pre-empts both the unsigned-STS default and the s3 path
+    // catch-all (measured live on both engines).
+    if uri.path().starts_with("/latest/meta-data/") || uri.path() == "/latest/api/token" {
+        return Ok("instance-metadata".to_string());
     }
 
     // Fallback: path-based detection (e.g., /bucket/key for S3)

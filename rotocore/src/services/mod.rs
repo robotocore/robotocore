@@ -72,6 +72,7 @@ pub mod glue;
 pub mod greengrass;
 pub mod guardduty;
 pub mod identitystore;
+pub mod instance_metadata;
 pub mod inspector2;
 pub mod iot;
 pub mod iot_data;
@@ -225,6 +226,9 @@ pub fn dispatch(req: &Request) -> Option<Response> {
         "greengrass" => Some(greengrass::dispatch(req)),
         "guardduty" => Some(guardduty::dispatch(req)),
         "identitystore" => identitystore::dispatch(req),
+        // instance-metadata: the IMDS surface rides by path — no sig, no
+        // service marker; the server's path extractor arms it pre-catchall.
+        "instance-metadata" => instance_metadata::dispatch(req),
         "inspector2" => Some(inspector2::dispatch(req)),
         "iot" => iot::dispatch(req),
         "iotdata" => iot_data::dispatch(req),
