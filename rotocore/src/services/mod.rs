@@ -116,6 +116,7 @@ pub mod route53;
 pub mod route53domains;
 pub mod route53resolver;
 pub mod s3control;
+pub mod metering_marketplace;
 pub mod s3tables;
 pub mod s3vectors;
 pub mod sagemaker;
@@ -256,6 +257,9 @@ pub fn dispatch(req: &Request) -> Option<Response> {
         "mediastore-data" => mediastore_data::dispatch(req),
         "memorydb" => memorydb::dispatch(req),
         "mq" => mq::dispatch(req),
+        // meteringmarketplace: json-1.1 client, one op (BatchMeterUsage) over
+        // the bare root path (moto/meteringmarketplace/urls.py)
+        "meteringmarketplace" => metering_marketplace::dispatch(req),
         // moto implements neptune inside its rds backend (moto/neptune/
         // README), so the neptune engine label delegates to rds::dispatch —
         // which accepts both labels. Boto itself signs neptune's model under
@@ -439,6 +443,7 @@ pub fn handles_service(service: &str) -> bool {
             | "mediastore"
             | "mediastore-data"
             | "memorydb"
+            | "meteringmarketplace"
             | "mq"
             | "neptune"
             | "networkfirewall"

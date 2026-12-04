@@ -625,7 +625,7 @@ fn handle(req: &Request, op: &str) -> Option<OpResult> {
         "DeleteIdentity" => op_delete_identity(state, &p),
         "SendEmail" => op_send_email(state, &p, &req.region),
         "SendTemplatedEmail" => op_send_templated_email(state, &p, &req.region),
-        "SendBulkTemplatedEmail" => op_send_bulk_templated_email(state, &p),
+        "SendBulkTemplatedEmail" => op_send_bulk_templated_email(state, &p, &req.region),
         "SendRawEmail" => op_send_raw_email(state, &p, &req.region),
         "GetSendQuota" => op_get_send_quota(state),
         "GetSendStatistics" => op_get_send_statistics(state),
@@ -1076,17 +1076,22 @@ fn op_send_email(state: &mut SesState, p: &BTreeMap<String, Val>, region: &str) 
 
 /// LocalStack stores the request's `Destination` member as sent, so only
 /// the To/Cc/Bcc lists the caller supplied appear.
-fn destination_json(p: &BTreeMap<String, Val>) -> serde_json::Value {
-    let destinations = p.get("Destination").unwrap_or(&Val::None);
+/// LocalStack stores the request's `Destination` member as sent, so only
+/// the To/Cc/Bcc lists the caller supplied appear.
+fn destination_val_json(destination: Option<&Val>) -> serde_json::Value {
     let object = ["ToAddresses", "CcAddresses", "BccAddresses"]
         .iter()
         .filter_map(|k| {
-            destinations
-                .get(k)
+            destination
+                .and_then(|d| d.get(k))
                 .map(|v| (k.to_string(), v.strings().into()))
         })
         .collect::<serde_json::Map<_, _>>();
     serde_json::Value::Object(object)
+}
+
+fn destination_json(p: &BTreeMap<String, Val>) -> serde_json::Value {
+    destination_val_json(p.get("Destination"))
 }
 
 fn op_send_templated_email(
@@ -1137,9 +1142,20 @@ fn op_send_templated_email(
     Ok(tag("MessageId", &message_id))
 }
 
-fn op_send_bulk_templated_email(state: &mut SesState, p: &BTreeMap<String, Val>) -> OpResult {
+fn op_send_bulk_templated_email(
+    state: &mut SesState,
+    p: &BTreeMap<String, Val>,
+    region: &str,
+) -> OpResult {
     let source = pstring(p, "Source");
     let template = pstring(p, "Template");
+    // the bulk wire carries DefaultTemplateData as the base; each
+    // Destinations member may carry ReplacementTemplateData (the AWS
+    // per-destination override wire form, not TemplateData)
+    let default_template_data = p
+        .get("DefaultTemplateData")
+        .and_then(Val::string)
+        .map(str::to_string);
     let dest_list: Vec<Val> = match p.get("Destinations") {
         Some(Val::L(items)) => items.clone(),
         _ => Vec::new(),
@@ -1177,11 +1193,27 @@ fn op_send_bulk_templated_email(state: &mut SesState, p: &BTreeMap<String, Val>)
         ));
     }
     state.sent_message_count += total as u64;
+    // One recorded message per Destinations member — LocalStack's
+    // bulk path records per destination, and the retrospection Ids
+    // match the response MessageIds (the /_robotocore/ses/messages
+    // censuses read them back by id).
     let mut members = String::new();
-    for _ in 0..dest_list.len() {
+    for dest in &dest_list {
+        let message_id = random_message_id();
+        let destination = destination_val_json(dest.get("Destination"));
+        state.sent_messages.push(SentEmail {
+            destination: Some(destination),
+            template: Some(template.clone()),
+            template_data: dest
+                .get("ReplacementTemplateData")
+                .and_then(Val::string)
+                .map(str::to_string)
+                .or_else(|| default_template_data.clone()),
+            ..SentEmail::new(&message_id, region, source.clone())
+        });
         members.push_str(&format!(
             "<member>{}</member>",
-            tag("MessageId", &random_message_id())
+            tag("MessageId", &message_id)
         ));
     }
     Ok(format!("<Status>{members}</Status>"))
@@ -2259,6 +2291,74 @@ mod tests {
 
         let id = message["Id"].as_str().unwrap().to_string();
         delete_sent_emails(Some(&id));
+    }
+
+    /// `SendBulkTemplatedEmail` records one message per Destinations
+    /// member; the recorded Ids are the response's MessageIds.
+    #[test]
+    fn send_bulk_templated_email_records_per_destination() {
+        let source = "retrospect-bulk@example.com";
+        let verify = retrospection_request(
+            "VerifyEmailAddress",
+            format!("Action=VerifyEmailAddress&EmailAddress={source}"),
+        );
+        dispatch(&verify).expect("verify dispatches");
+        let create = retrospection_request(
+            "CreateTemplate",
+            "Action=CreateTemplate&Template.TemplateName=retrospect-bulk-tpl\
+             &Template.SubjectPart=Hi&Template.TextPart=hello"
+                .to_string(),
+        );
+        let resp = dispatch(&create).expect("create template dispatches");
+        assert_eq!(resp.status, 200, "{}", String::from_utf8_lossy(&resp.body));
+
+        let send = retrospection_request(
+            "SendBulkTemplatedEmail",
+            format!(
+                "Action=SendBulkTemplatedEmail&Version=2010-12-01&Source={source}\
+                 &Template=retrospect-bulk-tpl&DefaultTemplateData=%7B%22name%22%3A%22x%22%7D\
+                 &Destinations.member.1.Destination.ToAddresses.member.1=one@example.com\
+                 &Destinations.member.2.Destination.ToAddresses.member.1=two@example.com\
+                 &Destinations.member.2.ReplacementTemplateData=%7B%22name%22%3A%22y%22%7D"
+            ),
+        );
+        let resp = dispatch(&send).expect("send dispatches");
+        let body = String::from_utf8_lossy(&resp.body).into_owned();
+        assert_eq!(resp.status, 200, "{body}");
+
+        let messages = sent_emails_json(None, Some(source));
+        let list = messages["messages"].as_array().unwrap();
+        assert_eq!(list.len(), 2, "one recorded message per destination");
+        // destination 1 rides DefaultTemplateData; destination 2's
+        // member TemplateData overrides it
+        let expected_data = [r#"{"name":"x"}"#, r#"{"name":"y"}"#];
+        for (member, message) in list.iter().enumerate() {
+            assert_eq!(message["Template"], "retrospect-bulk-tpl");
+            assert_eq!(
+                message["TemplateData"],
+                expected_data[member],
+                "the effective TemplateData rides the base or the override"
+            );
+            // the recorded Id rides the response MessageIds
+            let id = message["Id"].as_str().unwrap();
+            let marker = format!("<MessageId>{id}</MessageId>");
+            assert!(body.contains(&marker), "id {id} in the response: {body}");
+            // each recorded Destination holds only that member's list
+            let to = message["Destination"]["ToAddresses"].as_array().unwrap();
+            assert_eq!(to.len(), 1);
+            let addresses = ["one@example.com", "two@example.com"];
+            assert_eq!(to[0], addresses[member], "{message}");
+        }
+
+        let ids: Vec<String> = list
+            .iter()
+            .map(|m| m["Id"].as_str().unwrap().to_string())
+            .collect();
+        for id in &ids {
+            delete_sent_emails(Some(id));
+        }
+        let after = sent_emails_json(None, Some(source));
+        assert_eq!(after["messages"].as_array().unwrap().len(), 0);
     }
 
     #[test]

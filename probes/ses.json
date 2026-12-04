@@ -1,12 +1,12 @@
 {
   "service": "ses",
-  "generated_at": "2026-11-17T21:08:42.691481+00:00",
+  "generated_at": "2026-12-04T17:52:53.714872+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/ses.rs": "absent",
-    "rotocore/src/services/ses/": "aca2b9588b5abba4ab193ff9718657e4e57c7814ffd7cc7b6095eaf8dcfc6d9f",
+    "rotocore/src/services/ses/": "5c8562bf413b2bad4c796bd950342cbd869fcd1a7d365701a85f95f054b1b5b3",
     "crates/ses/src/": "absent"
   },
-  "endpoint": "http://127.0.0.1:14754",
+  "endpoint": "http://localhost:4566",
   "counts": {
     "working": 54,
     "needs_params": 0,
