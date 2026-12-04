@@ -102,6 +102,61 @@ class TestIAMPolicyOperations:
         assert response["Policy"]["PolicyName"] == "test-policy"
         iam.delete_policy(PolicyArn=response["Policy"]["Arn"])
 
+    def test_policy_tags_round_and_wordings(self, iam):
+        """The fork's policy-tag lanes + duplicate-entity sentences
+        (iam-policy-census rows P1b / U1 / U2 / L1/L2): get_policy rides
+        Tags even when empty, list_policy_tags sorts case-insensitively
+        and pages with a numeric Marker, and the duplicate-entity errors
+        are the flat EntityAlreadyExists sentences."""
+        policy_doc = json.dumps(
+            {
+                "Version": "2012-10-17",
+                "Statement": [{"Effect": "Allow", "Action": "s3:GetObject", "Resource": "*"}],
+            }
+        )
+        pol = iam.create_policy(
+            PolicyName="tag-policy",
+            PolicyDocument=policy_doc,
+        )
+        desc = iam.get_policy(PolicyArn=pol["Policy"]["Arn"])
+        assert desc["Policy"]["Tags"] == []
+        iam.tag_policy(
+            PolicyArn=pol["Policy"]["Arn"],
+            Tags=[{"Key": "Zebra", "Value": "1"}, {"Key": "alpha", "Value": "2"}],
+        )
+        listed = iam.list_policy_tags(PolicyArn=pol["Policy"]["Arn"])
+        assert [t["Key"] for t in listed["Tags"]] == ["alpha", "Zebra"]
+        assert listed["IsTruncated"] is False and "Marker" not in listed
+        paged = iam.list_policy_tags(PolicyArn=pol["Policy"]["Arn"], MaxItems=1)
+        assert [t["Key"] for t in paged["Tags"]] == ["alpha"]
+        assert paged["IsTruncated"] is True and paged["Marker"] == "1"
+        iam.delete_policy(PolicyArn=pol["Policy"]["Arn"])
+
+        user = f"dup-user-{uuid.uuid4().hex[:8]}"
+        iam.create_user(UserName=user)
+        with pytest.raises(ClientError) as euser:
+            iam.create_user(UserName=user)
+        assert euser.value.response["Error"]["Message"] == f"User {user} already exists"
+        iam.delete_user(UserName=user)
+
+        group = f"dup-group-{uuid.uuid4().hex[:8]}"
+        iam.create_group(GroupName=group)
+        with pytest.raises(ClientError) as egroup:
+            iam.create_group(GroupName=group)
+        assert (
+            egroup.value.response["Error"]["Message"] == f"Group {group} already exists"
+        )
+        iam.delete_group(GroupName=group)
+
+        pol_name = f"dup-policy-{uuid.uuid4().hex[:8]}"
+        first = iam.create_policy(PolicyName=pol_name, PolicyDocument=policy_doc)
+        with pytest.raises(ClientError) as epol:
+            iam.create_policy(PolicyName=pol_name, PolicyDocument=policy_doc)
+        assert epol.value.response["Error"]["Message"] == (
+            f"A policy called {pol_name} already exists. Duplicate names are not allowed."
+        )
+        iam.delete_policy(PolicyArn=first["Policy"]["Arn"])
+
     def test_attach_role_policy(self, iam):
         trust = json.dumps(
             {
