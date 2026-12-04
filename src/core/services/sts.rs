@@ -277,36 +277,77 @@ fn handle_get_session_token(
 fn handle_get_federation_token(
     req: &ParsedRequest,
 ) -> Result<ParsedResponse, Box<dyn std::error::Error>> {
+    // The fork sts/responses.py:37-70: the session-token constants, the
+    // 43200 DurationSeconds default, a 2048 Policy cap whose message
+    // quotes a FIXED exemplar policy regardless of the caller's (and
+    // carries the fork's double-space before "equal"), `{account}:{name}`
+    // federation ids — a missing Name prints Python's literal None — and
+    // the constant PackedPolicySize 6.
+    let duration: i64 = req
+        .params
+        .get("DurationSeconds")
+        .and_then(|v| v.as_str())
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(43200);
+    // The fork measures the Policy in Python codepoints (len(policy),
+    // responses.py:40) — not UTF-8 bytes: `Ā`×2048 has byte-count 4096 and
+    // still passes there (census F3c, live table in round-1).
+    let policy_too_long = req
+        .params
+        .get("Policy")
+        .and_then(|v| v.as_str())
+        .is_some_and(|p| p.chars().count() > 2048);
+    if policy_too_long {
+        return Ok(ParsedResponse::raw(
+            StatusCode::BAD_REQUEST,
+            {
+                let mut h = std::collections::HashMap::new();
+                h.insert("Content-Type".to_string(), "text/xml".to_string());
+                h
+            },
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<ErrorResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
+    <Error>
+        <Type>Sender</Type>
+        <Code>ValidationError</Code>
+        <Message>1 validation error detected: Value '{"Version": "2012-10-17", "Statement": [...]}' at 'policy' failed to satisfy constraint: Member must have length less than or  equal to 2048</Message>
+    </Error>
+    <RequestId>00000000-0000-0000-0000-000000000000</RequestId>
+</ErrorResponse>"#
+                .to_string(),
+        ));
+    }
     let account = req.account;
     let name = req
         .params
         .get("Name")
         .and_then(|v| v.as_str())
-        .unwrap_or("federation-user");
+        .unwrap_or("None");
     let body = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <GetFederationTokenResponse xmlns="https://sts.amazonaws.com/doc/2011-06-15/">
     <GetFederationTokenResult>
-        <FederatedUser>
-            <Arn>arn:aws:sts::{}:federated-user/{}</Arn>
-            <FederatedUserId>{}/{}-1234567890</FederatedUserId>
-        </FederatedUser>
         <Credentials>
-            <AccessKeyId>ASIAIOSFODNN7EXAMPLE</AccessKeyId>
-            <SecretAccessKey>wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY</SecretAccessKey>
-            <SessionToken>session-token-001</SessionToken>
+            <AccessKeyId>AKIAIOSFODNN7EXAMPLE</AccessKeyId>
+            <SecretAccessKey>wJalrXUtnFEMI/K7MDENG/bPxRfiCYzEXAMPLEKEY</SecretAccessKey>
+            <SessionToken>AQoDYXdzEPT//////////wEXAMPLEtc764bNrC9SAPBSM22wDOk4x4HIZ8j4FZTwdQWLWsKWHGBuFqwAeMicRXmxfpSPfIeoIYRqTflfKD8YUuwthAx7mSEI/qkPpKPi/kMcGdQrmGdeehM4IC1NtBmUpp2wUE8phUZampKsburEDy0KPkyQDYwT7WZ0wq5VSXDvp75YU9HFvlRd8Tx6q6fE8YQcHNVXAkiY9q6d+xo0rKwT38xVqr7ZD0u0iPPkUL64lIZbqBAz+scqKmlzm8FDrypNC9Yjc8fPOLn9FX9KSYvKTr4rvx3iSIlTJabIQwj2ICCR/oLxBA==</SessionToken>
             <Expiration>{}</Expiration>
         </Credentials>
+        <FederatedUser>
+            <Arn>arn:aws:sts::{}:federated-user/{}</Arn>
+            <FederatedUserId>{}:{}</FederatedUserId>
+        </FederatedUser>
+        <PackedPolicySize>6</PackedPolicySize>
     </GetFederationTokenResult>
     <ResponseMetadata>
         <RequestId>00000000-0000-0000-0000-000000000000</RequestId>
     </ResponseMetadata>
 </GetFederationTokenResponse>"#,
+        session_expiry_secs(duration),
         account,
         xml_escape_text(name),
         account,
         xml_escape_text(name),
-        session_expiry()
     );
     Ok(xml_response(&body))
 }
@@ -683,6 +724,98 @@ mod tests {
 
         let resp = handle_get_access_key_info(&req).unwrap();
         assert_eq!(resp.status, StatusCode::OK);
+    }
+
+    fn federation_test_req(params: Vec<(&str, &str)>) -> ParsedRequest {
+        let mut map = HashMap::new();
+        for (k, v) in params {
+            map.insert(k.to_string(), Value::String(v.to_string()));
+        }
+        ParsedRequest {
+            service: "sts".to_string(),
+            operation: "GetFederationToken".to_string(),
+            params: map,
+            body: bytes::Bytes::new(),
+            region: "us-east-1".to_string(),
+            account: 123456789012,
+            method: "POST".to_string(),
+            path: "/".to_string(),
+            query_string: String::new(),
+            headers: HashMap::new(),
+        }
+    }
+
+    /// GetFederationToken rides the fork's constants and shapes
+    /// (sts/responses.py:37-70, census rows F1/F2/F4): the session-token
+    /// credential constants, `{account}:{name}` federation ids with the
+    /// literal 'None' for a missing Name, PackedPolicySize 6, and the
+    /// DurationSeconds arithmetic (43200 default).
+    #[test]
+    fn test_get_federation_token_shapes() {
+        let resp = handle_get_federation_token(&federation_test_req(vec![])).unwrap();
+        assert_eq!(resp.status, StatusCode::OK);
+        let body = resp.raw.clone().unwrap();
+        // Missing Name prints Python's literal None — no invented
+        // 'federation-user' fallback, no '-1234567890' suffix.
+        assert!(
+            body.contains("FederatedUserId>123456789012:None<"),
+            "{body}"
+        );
+        assert!(body.contains("federated-user/None<"));
+        assert!(body.contains("<PackedPolicySize>6</PackedPolicySize>"));
+        assert!(body.contains("<AccessKeyId>AKIAIOSFODNN7EXAMPLE</AccessKeyId>"));
+        assert!(!body.contains("session-token-001"));
+        assert!(!body.contains("-1234567890<"));
+        // DurationSeconds drives the Expiration (census F2).
+        let named = handle_get_federation_token(&federation_test_req(vec![
+            ("Name", "a1"),
+            ("DurationSeconds", "3600"),
+        ]))
+        .unwrap();
+        let named_body = named.raw.clone().unwrap();
+        assert!(named_body.contains("FederatedUserId>123456789012:a1<"));
+    }
+
+    /// The 2048-codepoint Policy cap (census F3/F3b/F3c): exactly-2048
+    /// passes, longer answers the fork's fixed-exemplar ValidationError
+    /// wording — including its double space before "equal" — and the
+    /// count is in Python codepoints (chars), not UTF-8 bytes.
+    #[test]
+    fn test_get_federation_token_policy_cap() {
+        let ok = handle_get_federation_token(&federation_test_req(vec![
+            ("Name", "edge"),
+            ("Policy", "x".repeat(2048).as_str()),
+        ]))
+        .unwrap();
+        assert_eq!(ok.status, StatusCode::OK);
+
+        let too_long = handle_get_federation_token(&federation_test_req(vec![
+            ("Name", "over"),
+            ("Policy", "x".repeat(2100).as_str()),
+        ]))
+        .unwrap();
+        assert_eq!(too_long.status, StatusCode::BAD_REQUEST);
+        let body = too_long.raw.clone().unwrap();
+        assert!(body.contains("<Code>ValidationError</Code>"), "{body}");
+        assert!(body.contains(
+            "1 validation error detected: Value '{\"Version\": \"2012-10-17\", \"Statement\": [...]}' at 'policy' failed to satisfy constraint: Member must have length less than or  equal to 2048"
+        ));
+
+        // The count is codepoints, not bytes — the fork's len(policy)
+        // (census F3c, round-1 live table): 'Ā'×2048 has 4096 bytes and
+        // passes; one char past the cap fails.
+        let multibyte_edge = handle_get_federation_token(&federation_test_req(vec![
+            ("Name", "cp"),
+            ("Policy", "Ā".repeat(2048).as_str()),
+        ]))
+        .unwrap();
+        assert_eq!(multibyte_edge.status, StatusCode::OK);
+        let over = handle_get_federation_token(&federation_test_req(vec![
+            ("Name", "cpover"),
+            ("Policy", "Ā".repeat(2049).as_str()),
+        ]))
+        .unwrap();
+        assert_eq!(over.status, StatusCode::BAD_REQUEST);
     }
 
     /// Drift guard: every entry in STS_KNOWN_OPS must be handled by
