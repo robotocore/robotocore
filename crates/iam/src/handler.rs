@@ -2301,8 +2301,52 @@ impl IamHandler {
         let Some(policy) = state.get_policy(&arn) else {
             return err(404, "NoSuchEntity", &format!("Policy {arn} not found"));
         };
-        let tags = policy.tags.read().clone();
-        AwsResponse::xml(200, "ListPolicyTags", tags_xml(&tags))
+        // The fork's backend sorts the tag list by Key, slices by
+        // MaxItems (default 100) from the Marker, hands back the next
+        // marker as str(start+max) and renders IsTruncated =
+        // bool(next marker) (iam/responses.py:371-379, models.py:
+        // 2341-2361). The sibling engine set: with an EXHAUSTED page the
+        // decoded payload drops the Marker member.
+        let max_items = get_param(req, "MaxItems")
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(100)
+            .max(0) as usize;
+        let start = get_param(req, "Marker")
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(0)
+            .max(0) as usize;
+        let mut tags = policy.tags.read().clone();
+        if tags.len() > start {
+            // The fork's tag index sorts CASE-INSENSITIVELY by Key —
+            // its tagger lowercases the index keys while the rendered
+            // member keeps the original case (census L1': "alpha" sorts
+            // before "Zebra").
+            tags.sort_by(|a, b| {
+                a.get("Key")
+                    .and_then(|k| k.as_str())
+                    .map(str::to_lowercase)
+                    .as_deref()
+                    .unwrap_or("")
+                    .cmp(
+                        &b.get("Key")
+                            .and_then(|k| k.as_str())
+                            .map(str::to_lowercase)
+                            .as_deref()
+                            .unwrap_or(""),
+                    )
+            });
+        }
+        let page: Vec<Value> = tags.into_iter().skip(start).take(max_items).collect();
+        // The fork computes `len(policy.tags) <= (start_idx + max_items)`
+        // POST-slice (models.py:2352-2356) — the bool(next marker) leg.
+        let mut body = tags_xml(&page);
+        if (start + max_items) < policy.tags.read().len() {
+            body.push_str(&format!("<Marker>{}</Marker>", start + max_items));
+            body.push_str("<IsTruncated>true</IsTruncated>");
+        } else {
+            body.push_str("<IsTruncated>false</IsTruncated>");
+        }
+        AwsResponse::xml(200, "ListPolicyTags", body)
     }
 
     fn list_entities_for_policy(&self, req: &AwsRequest) -> AwsResponse {
