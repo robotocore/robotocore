@@ -41,6 +41,47 @@ fn param_str(req: &AwsRequest, keys: &[&str]) -> String {
 /// '<name>'"; a name over 80 chars passes into NameTooLongException, a
 /// ValidationException subclass rendering the modeled `1 validation error`
 /// text with the 80-bound (exceptions.py:50,66-73).
+fn validate_role_arn(role_arn: &str) -> Result<(), AwsResponse> {
+    // The fork's _validate_role_arn (models.py:916-920 over
+    // :601-603): arn:<part>:iam::<account>:role/.+ else InvalidArn.
+    // moto ARN_PARTITION_REGEX (utilities/arns.py): the partition is
+    // the aws | aws-cn | aws-eusc | aws-iso | aws-iso-b | aws-us-gov
+    // allowlist — a free-form "xyz" partition 400s round-2's live row.
+    const PARTITIONS: &[&str] = &[
+        "aws",
+        "aws-cn",
+        "aws-eusc",
+        "aws-iso",
+        "aws-iso-b",
+        "aws-us-gov",
+    ];
+    let ok = role_arn.starts_with("arn:")
+        && role_arn
+            .split(':')
+            .nth(1)
+            .map(|part| PARTITIONS.contains(&part))
+            .unwrap_or(false)
+        && role_arn.contains(":iam::")
+        && role_arn
+            .split_once(":iam::")
+            .and_then(|(_, tail)| tail.split(':').next())
+            .map(|acct| acct.len() == 12 && acct.chars().all(|c| c.is_ascii_digit()))
+            .unwrap_or(false)
+        && role_arn
+            .split_once(":role/")
+            .map(|(_, rest)| !rest.is_empty())
+            .unwrap_or(false);
+    if ok {
+        Ok(())
+    } else {
+        Err(AwsResponse::error(
+            400,
+            "InvalidArn",
+            &format!("Invalid Role Arn: '{role_arn}'"),
+        ))
+    }
+}
+
 fn validate_name(name: &str) -> Result<(), AwsResponse> {
     const INVALID_CHARS: &[char; 23] = &[
         ' ', '{', '}', '[', ']', '<', '>', '?', '*', '"', '#', '%', '\\', '^', '|', '~', '`', '$',
@@ -264,22 +305,52 @@ impl StepfunctionsHandler {
         if definition.is_empty() {
             return AwsResponse::error(400, "ValidationException", "definition is required");
         }
+        // The fork validates the roleArn right after the name
+        // (models.py:643 _validate_role_arn — BEFORE the dup describe
+        // check at :645).
+        let role_arn = param_str(req, &["roleArn"]);
+        if let Err(resp) = validate_role_arn(&role_arn) {
+            return resp;
+        }
         let state = self.get_state(req.account, &req.region);
         let arn = self.machine_arn(req, &name);
-        if state.state_machines.read().contains_key(&arn) {
-            return AwsResponse::error(
-                400,
-                "StateMachineAlreadyExists",
-                &format!("State Machine {name} already exists"),
+        // The fork's create_state_machine stores the SM after ONE
+        // describe-check: `return self.describe_state_machine(arn)` on
+        // hit (models.py:645-647) — a duplicate create comes back 200
+        // with the EXISTING machine (no replace, no guard) and the
+        // create response rides {stateMachineArn, creationDate}.
+        if let Some(existing) = state.state_machines.read().get(&arn) {
+            return AwsResponse::json(
+                200,
+                json!({ "stateMachineArn": arn, "creationDate": existing.creation_date }),
             );
         }
-        let role_arn = param_str(req, &["roleArn"]);
         let sm_type = param_str(req, &["type"]);
         let sm_type = if sm_type.is_empty() {
             "STANDARD".to_string()
         } else {
             sm_type
         };
+        // The trio: caller-supplied when given, the AWS defaults
+        // otherwise (models.py:57-61).
+        let default_logging = json!({ "level": "OFF" });
+        let default_encryption = json!({ "type": "AWS_OWNED_KEY" });
+        let default_tracing = json!({ "enabled": false });
+        let logging_configuration = req
+            .params
+            .get("loggingConfiguration")
+            .cloned()
+            .unwrap_or(default_logging);
+        let encryption_configuration = req
+            .params
+            .get("encryptionConfiguration")
+            .cloned()
+            .unwrap_or(default_encryption);
+        let tracing_configuration = req
+            .params
+            .get("tracingConfiguration")
+            .cloned()
+            .unwrap_or(default_tracing);
         let creation_date = asl::now_f();
         let machine = Arc::new(StateMachine {
             name: name.clone(),
@@ -288,6 +359,9 @@ impl StepfunctionsHandler {
             role_arn: RwLock::new(role_arn),
             sm_type,
             creation_date,
+            logging_configuration: RwLock::new(logging_configuration),
+            encryption_configuration: RwLock::new(encryption_configuration),
+            tracing_configuration: RwLock::new(tracing_configuration),
         });
         if let Some(tags) = req.params.get("tags").and_then(|t| t.as_array()).cloned() {
             state.tags.write().insert(arn.clone(), tags);
@@ -379,6 +453,18 @@ impl StepfunctionsHandler {
                 if let Some(role) = req.params.get("roleArn") {
                     *sm.role_arn.write() = role.as_str().unwrap_or("").to_string();
                 }
+                // The fork's update() setattr-stores the trio when
+                // passed (models.py:788-792 via update — the round-1
+                // finding-1 echo path).
+                if let Some(cfg) = req.params.get("loggingConfiguration") {
+                    *sm.logging_configuration.write() = cfg.clone();
+                }
+                if let Some(cfg) = req.params.get("encryptionConfiguration") {
+                    *sm.encryption_configuration.write() = cfg.clone();
+                }
+                if let Some(cfg) = req.params.get("tracingConfiguration") {
+                    *sm.tracing_configuration.write() = cfg.clone();
+                }
             }
         }
         AwsResponse::json(
@@ -427,6 +513,41 @@ impl StepfunctionsHandler {
         } else {
             input
         };
+
+        // The fork's _handle_name_input_idempotency (models.py:184-202)
+        // runs against the machine's OWN executions: an existing
+        // same-named execution is idempotently returned when the input
+        // matches AND it is still RUNNING; different input or an
+        // already-finished twin raises
+        // ExecutionAlreadyExists("Execution Already Exists: '<arn>'").
+        // The fork scopes the walk to per-machine execution lists (the
+        // twin's early cross-machine walk leaked runs between
+        // machines — round-1 live-pinned by census E9).
+        let machine_execs: Vec<Arc<Execution>> = state
+            .executions
+            .read()
+            .values()
+            .filter(|e| e.sm_arn == sm_arn)
+            .cloned()
+            .collect();
+        for existing in &machine_execs {
+            if existing.name == exec_name {
+                if existing.input == input && *existing.status.read() == "RUNNING" {
+                    return AwsResponse::json(
+                        200,
+                        json!({
+                            "executionArn": existing.arn,
+                            "startDate": existing.start_date,
+                        }),
+                    );
+                }
+                return AwsResponse::error(
+                    400,
+                    "ExecutionAlreadyExists",
+                    &format!("Execution Already Exists: '{}'", existing.arn),
+                );
+            }
+        }
         let exec = Arc::new(Execution {
             arn: exec_arn.clone(),
             name: exec_name,
@@ -1315,6 +1436,65 @@ mod tests {
             "body: {}",
             resp.body
         );
+    }
+
+    /// The fork's _handle_name_input_idempotency (models.py:184-202): a
+    /// re-start with the same name + input while the execution is still
+    /// RUNNING answers the EXISTING executionArn/startDate (the machine
+    /// below waits on a task token so the execution stays RUNNING; the
+    /// round-2 review asked for this pin since the census can't settle
+    /// that arm cross-engine). A second run with a DIFFERENT input
+    /// raises the measured wording.
+    #[test]
+    fn start_execution_named_idempotent_while_running() {
+        let handler = StepfunctionsHandler::new();
+        let definition = r#"{"StartAt": "Hold",
+            "States": {"Hold": {"Type": "Task",
+                                "Resource": "arn:aws:states:::sns:publish.waitForTaskToken",
+                                "End": true}}}"#;
+        let arn = mint_sm_with_definition(&handler, "idem-sm", definition);
+        let first = body(&handler.handle(make_req(
+            "StartExecution",
+            json!({"stateMachineArn": arn, "name": "same-name", "input": json!({"k": 1}).to_string()}),
+        )));
+        let second = body(&handler.handle(make_req(
+            "StartExecution",
+            json!({"stateMachineArn": arn, "name": "same-name", "input": json!({"k": 1}).to_string()}),
+        )));
+        assert_eq!(
+            second["executionArn"], first["executionArn"],
+            "the idempotent re-run returns the existing execution: {second}"
+        );
+        assert_eq!(
+            second["startDate"], first["startDate"],
+            "the idempotent re-run carries the original startDate"
+        );
+
+        let diff_err = handler.handle(make_req(
+            "StartExecution",
+            json!({"stateMachineArn": arn, "name": "same-name", "input": json!({"k": 2}).to_string()}),
+        ));
+        assert_eq!(diff_err.status, 400, "body: {}", diff_err.body);
+        assert!(
+            diff_err.body.contains("Execution Already Exists: "),
+            "body: {}",
+            diff_err.body
+        );
+    }
+
+    fn mint_sm_with_definition(
+        handler: &StepfunctionsHandler,
+        name: &str,
+        definition: &str,
+    ) -> String {
+        let resp = handler.handle(make_req(
+            "CreateStateMachine",
+            json!({"stateMachineName": name,
+                   "roleArn": "arn:aws:iam::123456789012:role/sfn-role",
+                   "definition": definition}),
+        ));
+        assert_eq!(resp.status, 200, "body: {}", resp.body);
+        body(&resp)["stateMachineArn"].as_str().unwrap().to_string()
     }
 
     /// ListExecutions resolves the machine first (moto :836 through the
