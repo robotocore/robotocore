@@ -1,10 +1,10 @@
 {
   "service": "stepfunctions",
-  "generated_at": "2026-11-11T22:43:48.886876+00:00",
+  "generated_at": "2026-12-04T10:27:36.398764+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/stepfunctions.rs": "absent",
     "rotocore/src/services/stepfunctions/": "absent",
-    "crates/stepfunctions/src/": "9655814c73200c3e1115174d710bb49005a8e28ac5ac9e6dda725904f10c5297"
+    "crates/stepfunctions/src/": "19f5692edaa6cd8527c1c5395b1f48582123f1ff4c2a01fbd1e8a7a1506170bc"
   },
   "endpoint": "http://localhost:4566",
   "counts": {
@@ -23,7 +23,7 @@
     {
       "operation": "CreateStateMachine",
       "status": "working",
-      "message": "OK"
+      "message": "likely implemented (InvalidArn: Invalid Role Arn: 'arn:aws:stepfunctions:us-east-1:123456789)"
     },
     {
       "operation": "CreateStateMachineAlias",
@@ -138,17 +138,17 @@
     {
       "operation": "SendTaskFailure",
       "status": "working",
-      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-6368)"
+      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)"
     },
     {
       "operation": "SendTaskHeartbeat",
       "status": "working",
-      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-6368)"
+      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)"
     },
     {
       "operation": "SendTaskSuccess",
       "status": "working",
-      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-6368)"
+      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)"
     },
     {
       "operation": "StartExecution",

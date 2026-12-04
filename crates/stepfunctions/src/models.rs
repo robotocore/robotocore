@@ -19,10 +19,23 @@ pub struct StateMachine {
     /// STANDARD or EXPRESS.
     pub sm_type: String,
     pub creation_date: f64,
+    /// The three configuration blocks (models.py:57-61) — caller
+    /// supplied when given, the AWS defaults otherwise (defaults only
+    /// when None, echoed on describe via the response layer).
+    #[serde(with = "crate::snapshot::rw")]
+    pub logging_configuration: RwLock<Value>,
+    #[serde(with = "crate::snapshot::rw")]
+    pub encryption_configuration: RwLock<Value>,
+    #[serde(with = "crate::snapshot::rw")]
+    pub tracing_configuration: RwLock<Value>,
 }
 
 impl StateMachine {
     pub fn to_value(&self) -> Value {
+        // The fork's describe serializes all three blocks — the stored
+        // trim when the caller passed one, the AWS defaults otherwise
+        // (models.py:57-61; the response layer round-trips all three,
+        // responses.py:135-142).
         json!({
             "name": self.name,
             "stateMachineArn": self.arn,
@@ -31,6 +44,9 @@ impl StateMachine {
             "type": self.sm_type,
             "creationDate": self.creation_date,
             "status": "ACTIVE",
+            "loggingConfiguration": self.logging_configuration.read().clone(),
+            "encryptionConfiguration": self.encryption_configuration.read().clone(),
+            "tracingConfiguration": self.tracing_configuration.read().clone(),
         })
     }
 
