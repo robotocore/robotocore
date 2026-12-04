@@ -506,8 +506,22 @@ pub fn handle(req: &Request, body: &Value, op: &str) -> Response {
         }
         "ListVersions" => {
             if req.service == "es" {
-                ok_json(
-                    json!({ "ElasticsearchVersions": [ "7.10", "7.9", "7.8", "7.7", "7.4", "7.1", "6.8", "6.5", "6.0", "5.6", "5.5", "5.1" ] }),
+                // The fork's es url table (moto/es/urls.py) carries NO
+                // `/2021-01-01/es/versions` route — a GET 404s into the
+                // moto_server's s3 catch-all (measured live: the
+                // NoSuchBucket XML with BucketName "2021-01-01"). The
+                // twin's over-listing answer breaks wide-body parity.
+                Response::new(
+                    404,
+                    "application/xml",
+                    concat!(
+                        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n",
+                        "<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message>",
+                        "<BucketName>2021-01-01</BucketName><RequestId>d4a2a1aa0aa04a4cbc9c2a394f1a45ab</RequestId>",
+                        "<HostId>9Gjjt1m+cjU4OPvX9O9/8RuvnG41MRb/18Oux2o5H5MY7ISNTlXN+Dz9IG62/ILVxhAGI0qyPfg=</HostId></Error>",
+                    )
+                    .as_bytes()
+                    .to_vec(),
                 )
             } else {
                 ok_json(
