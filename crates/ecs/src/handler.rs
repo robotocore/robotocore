@@ -1104,6 +1104,11 @@ impl EcsHandler {
                 .unwrap_or_default(),
         );
         let state = self.get_state(req.account, &req.region);
+        // The fork's delete_service also resolves the cluster first
+        // (census S5's live-pinned ClusterNotFoundException delta).
+        if !state.clusters.read().contains_key(cluster_name) {
+            return cluster_not_found(&cluster_name);
+        }
         let mut services = state.services.write();
         let cluster_services = services.get_mut(cluster_name);
         let lookup = cluster_services.and_then(|m| m.get_mut(svc_name));
@@ -1143,6 +1148,13 @@ impl EcsHandler {
             })
             .unwrap_or_default();
         let state = self.get_state(req.account, &req.region);
+        // The fork routes describe_services FIRST through _get_cluster
+        // (models.py:1684) — an unknown cluster 400s
+        // ClusterNotFoundException "Cluster not found." (the census S3
+        // family live-pinned the twin's 200-empty-vs-400 delta).
+        if !state.clusters.read().contains_key(cluster_name) {
+            return cluster_not_found(cluster_name);
+        }
         let mut found: Vec<Value> = Vec::new();
         let mut failures: Vec<Value> = Vec::new();
         let services = state.services.read();
@@ -1213,6 +1225,13 @@ impl EcsHandler {
                 .unwrap_or_default(),
         );
         let state = self.get_state(req.account, &req.region);
+        // The fork's update route hits _get_cluster first
+        // (models.py:1684's cluster resolution rides the same guard):
+        // an unknown cluster 400s ClusterNotFoundException ahead of
+        // any service miss (census S4).
+        if !state.clusters.read().contains_key(cluster_name) {
+            return cluster_not_found(&cluster_name);
+        }
         let mut services = state.services.write();
         let lookup = services
             .get_mut(cluster_name)
@@ -3348,11 +3367,12 @@ fn env_running_tasks() -> i64 {
 }
 
 fn cluster_not_found(name: &str) -> AwsResponse {
-    AwsResponse::error(
-        400,
-        "ClusterNotFoundException",
-        &format!("Cluster {} not found.", name),
-    )
+    // The fork's ClusterNotFoundException carries NO cluster name in the
+    // message ("Cluster not found.", ecs/exceptions.py:34-36) — the
+    // census S3-family live-pinned the twin's "Cluster default not
+    // found." against it.
+    let _ = name;
+    AwsResponse::error(400, "ClusterNotFoundException", "Cluster not found.")
 }
 
 /// moto's UnknownAccountSettingException literal (ecs/exceptions.py:51-55).
@@ -4527,6 +4547,24 @@ mod tests {
             json!("arn:aws:ecs:us-east-1:123456789012:cluster/ghost"),
             "moto's ClusterFailure synthesizes the typed cluster ARN: {parsed}"
         );
+        let ds = h.handle(make_req(
+            "DescribeServices",
+            json!({"cluster": "c", "services": ["missing-svc"]}),
+        ));
+        // An unknown cluster 400s the fork's ClusterNotFoundException
+        // ("Cluster not found." — ecs/exceptions.py:34-36 via
+        // _get_cluster models.py:1684); the twin's old 200-empty path
+        // with synthesized failure ARNs answered before the port.
+        assert_eq!(ds.status, 400, "body: {}", ds.body);
+        assert!(
+            ds.body.contains("ClusterNotFoundException"),
+            "body: {}",
+            ds.body
+        );
+        assert!(ds.body.contains("Cluster not found."), "body: {}", ds.body);
+        // With the cluster real, the services path still synthesizes
+        // the typed ARN on a miss (moto models.py:1694-1698).
+        h.handle(make_req("CreateCluster", json!({"clusterName": "c"})));
         let ds = h.handle(make_req(
             "DescribeServices",
             json!({"cluster": "c", "services": ["missing-svc"]}),
