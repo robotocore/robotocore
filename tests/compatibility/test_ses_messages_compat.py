@@ -181,6 +181,54 @@ class TestSESSentMessages:
         finally:
             ses.delete_template(TemplateName=template)
 
+    def test_send_bulk_templated_email_records_per_destination(
+        self, ses, ses_messages, sender
+    ):
+        template = f"inspection-{uuid.uuid4().hex[:8]}"
+        template_data = '{"name": "Everyone"}'
+        ses.create_template(
+            Template={
+                "TemplateName": template,
+                "SubjectPart": "Hello {{name}}",
+                "TextPart": "Hello {{name}}",
+            }
+        )
+        try:
+            destinations = [
+                {"ToAddresses": ["bulk-one@example.com"]},
+                {"ToAddresses": ["bulk-two@example.com"]},
+            ]
+            response = ses.send_bulk_templated_email(
+                Source=sender,
+                Template=template,
+                DefaultTemplateData=template_data,
+                Destinations=[
+                    {"Destination": destinations[0]},
+                    {
+                        "Destination": destinations[1],
+                        "ReplacementTemplateData": '{"name": "Override"}',
+                    },
+                ],
+            )
+            expected = [
+                {
+                    "Id": message_id["MessageId"],
+                    "Source": sender,
+                    "Region": ses.meta.region_name,
+                    "Destination": destination,
+                    "Template": template,
+                    "TemplateData": safe_data,
+                }
+                for (message_id, destination, safe_data) in zip(
+                    response["Status"],
+                    destinations,
+                    [template_data, '{"name": "Override"}'],
+                )
+            ]
+            ses_messages.verify_messages(expected, email=sender)
+        finally:
+            ses.delete_template(TemplateName=template)
+
     def test_filters_and_deletion_preserve_other_messages(self, ses, ses_messages, sender):
         expected = []
         for subject in ("First", "Second"):
