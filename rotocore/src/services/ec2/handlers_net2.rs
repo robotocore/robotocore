@@ -694,7 +694,7 @@ fn create_network_acl(req: &Request, params: &P) -> Response {
             return ec2_error(
                 400,
                 "InvalidVpcID.NotFound",
-                &format!("Vpc {{{}}} not found", crate::proto::xml_escape(&vpc_id)),
+                &format!("VpcID {} does not exist.", crate::proto::xml_escape(&vpc_id)),
             );
         }
         let id = state.next_id("acl");
@@ -1192,7 +1192,7 @@ fn require_vpc_id(state: &super::state::Ec2State, vpc_id: &str) -> Result<(), Re
         Err(ec2_error(
             400,
             "InvalidVpcID.NotFound",
-            &format!("Vpc {{{}}} not found", crate::proto::xml_escape(vpc_id)),
+            &format!("VpcID {} does not exist.", crate::proto::xml_escape(vpc_id)),
         ))
     }
 }
@@ -1232,14 +1232,14 @@ fn create_peering(req: &Request, params: &P) -> Response {
             return ec2_error(
                 400,
                 "InvalidVpcID.NotFound",
-                &format!("Vpc {{{}}} not found", crate::proto::xml_escape(&requester)),
+                &format!("VpcID {} does not exist.", crate::proto::xml_escape(&requester)),
             );
         }
         if !state.vpcs.iter().any(|v| v.id == accepter) {
             return ec2_error(
                 400,
                 "InvalidVpcID.NotFound",
-                &format!("Vpc {{{}}} not found", crate::proto::xml_escape(&accepter)),
+                &format!("VpcID {} does not exist.", crate::proto::xml_escape(&accepter)),
             );
         }
         let id = state.next_id("pcx");
@@ -1450,7 +1450,7 @@ fn create_vpc_endpoint(req: &Request, params: &P) -> Response {
             return ec2_error(
                 400,
                 "InvalidVpcID.NotFound",
-                &format!("Vpc {{{}}} not found", crate::proto::xml_escape(&vpc_id)),
+                &format!("VpcID {} does not exist.", crate::proto::xml_escape(&vpc_id)),
             );
         }
         let id = state.next_id("vpce");

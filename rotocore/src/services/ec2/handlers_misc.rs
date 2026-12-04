@@ -1138,7 +1138,7 @@ fn vpc_exists(req: &Request, vpc_id: &str) -> Option<Response> {
             Some(ec2_error(
                 400,
                 "InvalidVpcID.NotFound",
-                &format!("Vpc {{{}}} not found", xml_escape(vpc_id)),
+                &format!("VpcID {} does not exist.", xml_escape(vpc_id)),
             ))
         }
     })
@@ -4708,7 +4708,7 @@ fn vpc_err_in(state: &mut super::state::Ec2State, vpc_id: &str) -> Option<Respon
     Some(ec2_error(
         400,
         "InvalidVpcID.NotFound",
-        &format!("Vpc {{{}}} not found", xml_escape(vpc_id)),
+        &format!("VpcID {} does not exist.", xml_escape(vpc_id)),
     ))
 }
 
