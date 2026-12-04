@@ -248,6 +248,7 @@ pub fn dispatch(req: &Request) -> Response {
 struct CacheCluster {
     id: String,
     engine: String,
+    engine_version: String,
     node_type: String,
     num_nodes: i64,
     status: String,
@@ -368,10 +369,11 @@ fn esc(s: &str) -> String {
 
 fn cluster_xml(c: &CacheCluster) -> String {
     format!(
-        "<CacheCluster><CacheClusterId>{id}</CacheClusterId><CacheNodeType>{ty}</CacheNodeType><Engine>{engine}</Engine><CacheClusterStatus>{status}</CacheClusterStatus><NumCacheNodes>{nodes}</NumCacheNodes><CacheClusterCreateTime>{created}</CacheClusterCreateTime><SnapshotRetentionLimit>{ret}</SnapshotRetentionLimit><AuthTokenEnabled>false</AuthTokenEnabled><AuthTokenLastModifiedDate>{created}</AuthTokenLastModifiedDate><LogDeliveryConfigurations/></CacheCluster>",
+        "<CacheCluster><CacheClusterId>{id}</CacheClusterId><CacheNodeType>{ty}</CacheNodeType><Engine>{engine}</Engine><EngineVersion>{version}</EngineVersion><CacheClusterStatus>{status}</CacheClusterStatus><NumCacheNodes>{nodes}</NumCacheNodes><CacheClusterCreateTime>{created}</CacheClusterCreateTime><SnapshotRetentionLimit>{ret}</SnapshotRetentionLimit><AuthTokenEnabled>false</AuthTokenEnabled><AuthTokenLastModifiedDate>{created}</AuthTokenLastModifiedDate><LogDeliveryConfigurations/></CacheCluster>",
         id = esc(&c.id),
         ty = esc(&c.node_type),
         engine = esc(&c.engine),
+        version = esc(&c.engine_version),
         status = esc(&c.status),
         nodes = c.num_nodes,
         created = c.create_time,
@@ -663,14 +665,24 @@ fn handle(req: &Request, params: &HashMap<String, String>) -> Result<String, EcE
             let num_nodes = params.get("NumCacheNodes").and_then(|n| n.parse::<i64>().ok()).unwrap_or(1);
             let duplicate = with_scope_guard(&slot, req, |st| st.clusters.iter().any(|c| c.id == id));
             if duplicate {
+                // The fork's code is CacheClusterAlreadyExists — no
+                // Fault suffix (the census C1b live-pinned it).
                 return Err(exists(
-                    "CacheClusterAlreadyExistsFault",
+                    "CacheClusterAlreadyExists",
                     format!("Cache cluster {id} already exists."),
                 ));
             }
+            let engine_version = params
+                .get("EngineVersion")
+                .cloned()
+                .unwrap_or_default();
+            // The fork echoes the EngineVersion member EXACTLY as the
+            // caller passed it (create_time's census C1: the member was
+            // absent from the twin's echo and present on the fork).
             let cluster = CacheCluster {
                 id: id.clone(),
                 engine: engine.clone(),
+                engine_version,
                 node_type,
                 num_nodes,
                 status: "available".into(),
@@ -715,6 +727,10 @@ fn handle(req: &Request, params: &HashMap<String, String>) -> Result<String, EcE
                 if let Some(r) = retention {
                     c.snapshot_retention = r;
                 }
+                // The fork's modify_cache_cluster 500-crashes before any
+                // engine-version change (the census C3/C3b crash-mirror
+                // family) — the cluster keeps its ORIGINAL version
+                // across a modify (the C6 rows measured 7.1 stays).
                 Some(cluster_with_arn(c, account, &region))
             })
             .ok_or_else(|| not_found_cluster(&id))?;
@@ -722,11 +738,15 @@ fn handle(req: &Request, params: &HashMap<String, String>) -> Result<String, EcE
         }
         "DeleteCacheCluster" => {
             let id = params.get("CacheClusterId").cloned().unwrap_or_default();
+            // The fork's delete is a STATUS TRANSITION: the cluster
+            // stays answering with "deleting" (the census C6-describe-
+            // after live-pinned the fork answering describe-after-
+            // delete with the deleting record, where the twin removed
+            // it and 404'd).
             let cluster = with_scope_guard(&slot, req, |st| {
-                let pos = st.clusters.iter().position(|c| c.id == id)?;
-                let mut c = st.clusters.remove(pos);
+                let c = st.clusters.iter_mut().find(|c| c.id == id)?;
                 c.status = "deleting".into();
-                Some(c)
+                Some(c.clone())
             })
             .ok_or_else(|| not_found_cluster(&id))?;
             Ok(cluster_with_arn(&cluster, account, &region))
@@ -742,9 +762,12 @@ fn handle(req: &Request, params: &HashMap<String, String>) -> Result<String, EcE
             let node_type = params.get("CacheNodeType").cloned().unwrap_or_else(|| "cache.t4g.micro".into());
             let duplicate = with_scope_guard(&slot, req, |st| st.replication_groups.iter().any(|r| r.id == id));
             if duplicate {
+                // The fork's code: ReplicationGroupAlreadyExists, with
+                // the lowercase description ("Replication group …
+                // already exists." — census C4b's live pin).
                 return Err(exists(
-                    "ReplicationGroupAlreadyExistsFault",
-                    format!("ReplicationGroup {id} already exists."),
+                    "ReplicationGroupAlreadyExists",
+                    format!("Replication group {id} already exists."),
                 ));
             }
             let member_cluster = format!("{id}-001");

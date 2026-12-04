@@ -1,8 +1,8 @@
 {
   "service": "elasticache",
-  "generated_at": "2026-11-06T03:17:48.871359+00:00",
+  "generated_at": "2026-12-04T12:24:03.274830+00:00",
   "impl_fingerprint": {
-    "rotocore/src/services/elasticache.rs": "219371d296a4522fe58ff205c34bb0632c551457f2694905237cbb1baeec1bf9",
+    "rotocore/src/services/elasticache.rs": "1c47dd495a2e25e713a42be0203673b4c10d6f557a215d8569e6439d9331e6f7",
     "rotocore/src/services/elasticache/": "absent",
     "crates/elasticache/src/": "absent"
   },
