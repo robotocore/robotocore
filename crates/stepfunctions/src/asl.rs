@@ -707,6 +707,18 @@ fn dispatch_task(ctx: &Ctx, resource: &str, input: &Value) -> Result<Value, Flow
             ))
         }
     };
+    // The fork's `waitForTaskToken` integrations hold: moto runs no
+    // executor behind the state machine, so a task state that rides
+    // the token never retires — the flow waits for the callback that
+    // lands through the sns publish roundtrip (or stays RUNNING
+    // forever, which is what the pin/dup/idem censuses exercise).
+    // The suffix carries the action ("publish.waitForTaskToken"), so
+    // the arm must park BEFORE the (service, action) match strips it.
+    if action.ends_with(".waitForTaskToken") {
+        loop {
+            std::thread::park();
+        }
+    }
     match (service, action) {
         ("sqs", "sendMessage") => dispatch_sqs_send(ctx, input),
         ("sns", "publish") => dispatch_sns_publish(ctx, input),
