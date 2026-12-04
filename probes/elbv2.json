@@ -1,8 +1,8 @@
 {
   "service": "elbv2",
-  "generated_at": "2026-12-04T10:25:50.029489+00:00",
+  "generated_at": "2026-12-04T13:58:40.766172+00:00",
   "impl_fingerprint": {
-    "rotocore/src/services/elbv2.rs": "ad3e34d68b65464bb784ffb8fccb2118e098544bd835b22a899307aee5bb32b4",
+    "rotocore/src/services/elbv2.rs": "3095f069e3b840c1862584248d4843da8d2b0d616418ea11715404b5341d6a2b",
     "rotocore/src/services/elbv2/": "absent",
     "crates/elbv2/src/": "absent"
   },
