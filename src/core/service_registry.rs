@@ -257,6 +257,7 @@ pub const SERVICE_REGISTRY: &[(&str, &str, &str, &str)] = &[
     ("s3vectors", "native", "rest-json", "S3 Vectors"),
     ("sagemaker", "moto", "json", "SageMaker ML Platform"),
     ("meteringmarketplace", "native", "json", "Marketplace Metering"),
+    ("instance-metadata", "native", "imds", "Instance Metadata (IMDS)"),
     (
         "sagemaker-runtime",
         "native",
