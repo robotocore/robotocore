@@ -1,10 +1,10 @@
 {
   "service": "iam",
-  "generated_at": "2026-11-13T01:26:22.628013+00:00",
+  "generated_at": "2026-11-22T02:08:45.280389+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/iam.rs": "absent",
     "rotocore/src/services/iam/": "absent",
-    "crates/iam/src/": "2e8824a9cf69c6aca2bb299170eb626a2a9b5c69a714d981084d3bf0b55518f4"
+    "crates/iam/src/": "859f817e780c76aeae27efb801e2182abb138866de4adba7ea6c6860a9a1abf0"
   },
   "endpoint": "http://localhost:4566",
   "counts": {
