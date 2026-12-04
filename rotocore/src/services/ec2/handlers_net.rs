@@ -264,7 +264,7 @@ fn ip_permission_item(account: &str, perm: &IpPermission) -> String {
     out
 }
 
-fn sg_item(account: u64, sg: &SecurityGroup) -> String {
+fn sg_item(region: &str, account: u64, sg: &SecurityGroup) -> String {
     let mut perms = String::new();
     for p in &display_rows(&sg.permissions) {
         perms.push_str(&ip_permission_item(&account.to_string(), p));
@@ -275,7 +275,7 @@ fn sg_item(account: u64, sg: &SecurityGroup) -> String {
     }
     let arn = format!(
         "arn:aws:ec2:{}:{}:security-group/{}",
-        "us-east-1",
+        region,
         account,
         xml_escape(&sg.id)
     );
@@ -312,6 +312,9 @@ fn create_security_group(req: &Request, params: &P) -> Response {
         );
     }
     with_state(req, move |state| {
+        // The fork does NOT validate an unknown VpcId here — it stores
+        // the caller's id and answers 200 (vpc-err census row pinned
+        // moto creating with a ghost VpcId).
         let vpc = if vpc_id.is_empty() {
             state
                 .vpcs
@@ -320,16 +323,7 @@ fn create_security_group(req: &Request, params: &P) -> Response {
                 .map(|v| v.id.clone())
                 .unwrap_or_default()
         } else {
-            match state.vpcs.iter().find(|v| v.id == vpc_id) {
-                Some(v) => v.id.clone(),
-                None => {
-                    return ec2_error(
-                        400,
-                        "InvalidVpcID.NotFound",
-                        &format!("Vpc {{{}}} not found", xml_escape(&vpc_id)),
-                    )
-                }
-            }
+            vpc_id.to_string()
         };
         if state
             .security_groups
@@ -354,16 +348,31 @@ fn create_security_group(req: &Request, params: &P) -> Response {
             owner_id: req.account.to_string(),
             ..Default::default()
         };
-        // real AWS (and moto's add_default_egress_rule) seed every fresh
-        // SG with the all-egress rule CARRYING its 0.0.0.0/0 CidrIp — a
+        // The fork's SecurityGroup init appends the default all-egress
+        // rule ONLY when the VpcId resolves to an existing VPC — a
+        // ghost-VpcId group echoes IpPermissionsEgress [] (the vpc-err
+        // census round-1 pinned it). The rule CARRIES its CidrIp — a
         // bare protocol:-1 with empty IpRanges fails the provider's
-        // revoke key-match (InvalidPermission.NotFound; terraform drift
-        // rerun, terraform-drift.md 2026-11-08).
-        sg.egress = vec![IpPermission {
-            protocol: "-1".into(),
-            ip_ranges: vec![("0.0.0.0/0".to_string(), String::new())],
-            ..Default::default()
-        }];
+        // revoke key-match (terraform-drift.md 2026-11-08) — and
+        // ::/0 rides a VPC with associated IPv6 cidrs
+        // (security_groups.py:224-243).
+        let vpc_exists = state.vpcs.iter().any(|v| v.id == vpc);
+        if vpc_exists {
+            sg.egress = vec![IpPermission {
+                protocol: "-1".into(),
+                ip_ranges: vec![("0.0.0.0/0".to_string(), String::new())],
+                ..Default::default()
+            }];
+            if let Some(v6vpc) = state.vpcs.iter().find(|v| v.id == vpc) {
+                if v6vpc.extra_cidrs.iter().any(|(_, c, _)| c.contains(':')) {
+                    sg.egress.push(IpPermission {
+                        protocol: "-1".into(),
+                        ipv6_ranges: vec![("::/0".to_string(), String::new())],
+                        ..Default::default()
+                    });
+                }
+            }
+        }
         let mut tags = super::handlers::wire_tags(params);
         for (k, v) in super::handlers::tag_spec_tags(params) {
             if !tags.iter().any(|(tk, _)| tk == &k) {
@@ -377,7 +386,10 @@ fn create_security_group(req: &Request, params: &P) -> Response {
         ec2_xml(
             "CreateSecurityGroupResponse",
             &format!(
-                "<return>true</return><groupId>{}</groupId>",
+                "<return>true</return><groupId>{}</groupId><securityGroupArn>arn:aws:ec2:{}:{}:security-group/{}</securityGroupArn>",
+                xml_escape(&sg_id),
+                xml_escape(&req.region.to_string()),
+                req.account,
                 xml_escape(&sg_id)
             ),
         )
@@ -450,6 +462,7 @@ fn describe_security_groups(req: &Request, params: &P) -> Response {
     let fs = req_filters(params);
     with_state(req, move |state| {
         let account = req.account;
+        let region = req.region.clone();
         let items: Vec<String> = state
             .security_groups
             .iter()
@@ -465,7 +478,7 @@ fn describe_security_groups(req: &Request, params: &P) -> Response {
                     other => tag_candidates(&s.tags, other),
                 })
             })
-            .map(|s| sg_item(account, s))
+            .map(|s| sg_item(&region, account, s))
             .collect();
         ec2_xml(
             "DescribeSecurityGroupsResponse",
@@ -846,7 +859,7 @@ fn associate_sg_vpc(req: &Request, params: &P) -> Response {
             return ec2_error(
                 400,
                 "InvalidVpcID.NotFound",
-                &format!("Vpc {{{}}} not found", xml_escape(&vpc_id)),
+                &format!("VpcID {} does not exist.", xml_escape(&vpc_id)),
             );
         }
         let assoc_id = state.next_id("sgvpa");
@@ -1704,7 +1717,7 @@ fn create_route_table(req: &Request, params: &P) -> Response {
             return ec2_error(
                 400,
                 "InvalidVpcID.NotFound",
-                &format!("Vpc {{{}}} not found", xml_escape(&vpc_id)),
+                &format!("VpcID {} does not exist.", xml_escape(&vpc_id)),
             );
         }
         let rt_id = state.next_id("rtb");

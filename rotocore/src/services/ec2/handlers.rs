@@ -17,6 +17,7 @@ use super::state::{
     idhex, Ec2State, NaclEntry, NetworkAcl, Route, RouteTable, SecurityGroup, Simple, Subnet, Tags,
     Vpc,
 };
+use super::zones::ZONES;
 use super::{ec2_error, ec2_xml, tags_xml, with_state, Params};
 use crate::proto::xml_escape;
 use crate::{Request, Response};
@@ -611,7 +612,7 @@ fn require_vpc<'a>(state: &'a mut Ec2State, vpc_id: &str) -> Result<&'a mut Vpc,
         None => Err(ec2_error(
             400,
             "InvalidVpcID.NotFound",
-            &format!("Vpc {{{}}} not found", xml_escape(vpc_id)),
+            &format!("VpcID {} does not exist.", xml_escape(vpc_id)),
         )),
     }
 }
@@ -1241,7 +1242,7 @@ pub fn subnet_fields(region: &str, account: u64, s: &Subnet) -> String {
     }
     let has_ipv6 = !ipv6_set.is_empty();
     format!(
-        "<availabilityZoneId>{}</availabilityZoneId><ownerId>{}</ownerId><assignIpv6AddressOnCreation>{}</assignIpv6AddressOnCreation><ipv6CidrBlockAssociationSet>{}</ipv6CidrBlockAssociationSet>{}<subnetArn>arn:aws:ec2:{}:{}:subnet/{}</subnetArn><ipv6Native>false</ipv6Native><subnetId>{}</subnetId><state>{}</state><vpcId>{}</vpcId><cidrBlock>{}</cidrBlock><availableIpAddressCount>{}</availableIpAddressCount><availabilityZone>{}</availabilityZone><defaultForAz>{}</defaultForAz><mapPublicIpOnLaunch>{}</mapPublicIpOnLaunch>{}{}",
+        "<availabilityZoneId>{}</availabilityZoneId><ownerId>{}</ownerId><assignIpv6AddressOnCreation>{}</assignIpv6AddressOnCreation><ipv6CidrBlockAssociationSet>{}</ipv6CidrBlockAssociationSet>{}<subnetArn>arn:aws:ec2:{}:{}:subnet/{}</subnetArn><ipv6Native>false</ipv6Native><subnetId>{}</subnetId><state>{}</state><vpcId>{}</vpcId><cidrBlock>{}</cidrBlock><availableIpAddressCount>{}</availableIpAddressCount><availabilityZone>{}</availabilityZone><defaultForAz>{}</defaultForAz><mapPublicIpOnLaunch>{}</mapPublicIpOnLaunch><privateDnsNameOptionsOnLaunch><hostnameType>ip-name</hostnameType><enableResourceNameDnsARecord>false</enableResourceNameDnsARecord><enableResourceNameDnsAAAARecord>false</enableResourceNameDnsAAAARecord></privateDnsNameOptionsOnLaunch>{}{}",
         xml_escape(&s.availability_zone_id),
         account,
         has_ipv6,
@@ -1281,17 +1282,111 @@ fn require_subnet(state: &mut Ec2State, subnet_id: &str) -> Result<usize, Respon
     }
 }
 
+/// An IPv4 octet under CPython's ipaddress grammar: 1-3 decimal
+/// digits, no sign, no leading zeros ("010", "+1" raise ValueError).
+fn ipv4_octet(s: &str) -> Option<u8> {
+    if s.is_empty() || s.len() > 3 || !s.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    if s.len() > 1 && s.starts_with('0') {
+        return None;
+    }
+    s.parse().ok()
+}
+
+/// A CIDR string trimmed to the (network address, mask) its prefix
+/// names — the fork parses with strict=False (subnets.py:538), so
+/// host bits never reach the checks but survive in the raw CidrBlock
+/// echo (the Subnet keeps the caller's string). A block without a
+/// prefix parses as /32 (`IPv4Network('1.2.3.4')`); the mask accepts
+/// leading zeros ('/024' parses as 24) but not signs (round-1: the
+/// twin created '010.0.0.0/24' and '1.2.3.4/+24' where the fork
+/// answers the cidrBlock parameter wording).
+fn ipv4_cidr_parts(cidr: &str) -> Option<(u32, u32)> {
+    let (ip, mask) = match cidr.split_once('/') {
+        Some(v) => v,
+        None => (cidr, "32"),
+    };
+    if !mask.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let mask: u32 = mask.parse().ok()?;
+    if mask > 32 {
+        return None;
+    }
+    let mut octets = [0u8; 4];
+    let mut i = 0;
+    for o in ip.split('.') {
+        let b = ipv4_octet(o)?;
+        if i >= 4 {
+            return None;
+        }
+        octets[i] = b;
+        i += 1;
+    }
+    if i != 4 {
+        return None;
+    }
+    let addr = (u32::from(octets[0]) << 24)
+        | (u32::from(octets[1]) << 16)
+        | (u32::from(octets[2]) << 8)
+        | u32::from(octets[3]);
+    if mask == 0 {
+        return Some((0, 0));
+    }
+    Some((addr & (u32::MAX << (32 - mask)), u32::MAX << (32 - mask)))
+}
+
+/// Two IPv4 networks overlap iff each network address sits inside the
+/// other's block (ipaddress.IPv4Network.overlaps).
+fn cidr_overlaps((a1, m1): (u32, u32), (a2, m2): (u32, u32)) -> bool {
+    (a1 & m2) == (a2 & m2) || (a2 & m1) == (a1 & m1)
+}
+
+fn ipv4_dotted(addr: u32) -> String {
+    format!(
+        "{}.{}.{}.{}",
+        addr >> 24,
+        (addr >> 16) & 0xff,
+        (addr >> 8) & 0xff,
+        addr & 0xff
+    )
+}
+
+/// InvalidAvailabilityZoneError (exceptions.py:645-653): the joined
+/// list covers EVERY zone in the global table, in table order; an
+/// unknown AvailabilityZoneId prints the az value None.
+fn az_invalid_error(az_name: Option<&str>) -> Response {
+    let all: Vec<&str> = ZONES.iter().map(|(n, _)| *n).collect();
+    let shown = az_name.unwrap_or("None").to_string();
+    ec2_error(
+        400,
+        "InvalidParameterValue",
+        &format!(
+            "Value ({}) for parameter availabilityZone is invalid. Subnets can currently only be created in the following availability zones: {}.",
+            xml_escape(&shown),
+            xml_escape(&all.join(", "))
+        ),
+    )
+}
+
 fn create_subnet(req: &Request, params: &P) -> Response {
     let vpc_id = params.str("VpcId");
     let cidr = params.str("CidrBlock");
-    let az = params
-        .get("AvailabilityZone")
-        .map(|s| s.to_string())
-        .unwrap_or_else(|| format!("{}a", req.region));
+    let az_param = params.get("AvailabilityZone").map(|s| s.to_string());
+    let azid_param = params.get("AvailabilityZoneId").map(|s| s.to_string());
     let ipv6 = params.get("Ipv6CidrBlock").map(|s| s.to_string());
     with_state(req, move |state| {
-        if require_vpc(state, &vpc_id).is_err() {
-            return require_vpc(state, &vpc_id).err().unwrap();
+        if !state.vpcs.iter().any(|v| v.id == vpc_id) {
+            // moto's get_vpc rides InvalidVpcID.NotFound with
+            // "VpcID <id> does not exist." (live-probed) — the
+            // twin-wide require_vpc template differs, so this path
+            // answers its own shape.
+            return ec2_error(
+                400,
+                "InvalidVpcID.NotFound",
+                &format!("VpcID {} does not exist.", xml_escape(&vpc_id)),
+            );
         }
         if cidr.is_empty() {
             return ec2_error(
@@ -1300,6 +1395,95 @@ fn create_subnet(req: &Request, params: &P) -> Response {
                 "The request must contain the parameter CidrBlock",
             );
         }
+        // The fork validates the block for the VPC (subnets.py:530-557):
+        // strict=False parse, then the block must sit inside a VPC CIDR
+        // (InvalidSubnet.Range) and must not overlap an existing
+        // subnet's block of the same VPC (InvalidSubnet.Conflict).
+        let (net, mask) = match ipv4_cidr_parts(&cidr) {
+            Some(v) => v,
+            None => {
+                return ec2_error(
+                    400,
+                    "InvalidParameterValue",
+                    &format!(
+                        "Value ({}) for parameter cidrBlock is invalid. This is not a valid CIDR block.",
+                        xml_escape(&cidr)
+                    ),
+                );
+            }
+        };
+        let vpc = state
+            .vpcs
+            .iter()
+            .find(|v| v.id == vpc_id)
+            .cloned()
+            .unwrap_or_default();
+        let mut in_vpc_range = ipv4_cidr_parts(&vpc.cidr)
+            .map(|(vn, vm)| (net & vm) == vn && mask >= vm)
+            .unwrap_or(false);
+        for (_, extra, _) in &vpc.extra_cidrs {
+            if let Some((vn, vm)) = ipv4_cidr_parts(extra) {
+                // the block must sit inside one of the VPC's associated
+                // IPv4 cidrs (moto's get_cidr_block_association_set)
+                in_vpc_range |= (net & vm) == vn && mask >= vm;
+            }
+        }
+        if !in_vpc_range {
+            return ec2_error(
+                400,
+                "InvalidSubnet.Range",
+                &format!("The CIDR '{}' is invalid.", xml_escape(&cidr)),
+            );
+        }
+        for s in &state.subnets {
+            if s.vpc_id != vpc_id {
+                continue;
+            }
+            if let Some((sn, sm)) = ipv4_cidr_parts(&s.cidr) {
+                if cidr_overlaps((net, mask), (sn, sm)) {
+                    return ec2_error(
+                        400,
+                        "InvalidSubnet.Conflict",
+                        &format!(
+                            "The CIDR '{}' conflicts with another subnet",
+                            xml_escape(&cidr)
+                        ),
+                    );
+                }
+            }
+        }
+        // The fork validates the AZ against the GLOBAL table by name
+        // or id (subnets.py:566-592) and keys AZs to their bare
+        // physical zone ids; unknown names answer
+        // InvalidAvailabilityZoneError with the 117-part joined list
+        // (an unknown AvailabilityZoneId reads "Value (None)").
+        // AvailabilityZoneId-only creates resolve the zone's NAME for
+        // the echo (use1-az4 → us-east-1d). The first subnet created
+        // for an availability zone is the default and rides
+        // map_public_ip_on_launch (subnets.py:560-564) — moto ignores
+        // a caller MapPublicIpOnLaunch here.
+        let zone: (String, String) = if let Some(az) = &az_param {
+            match ZONES.iter().find(|(n, _)| *n == az.as_str()) {
+                Some((n, i)) => ((*n).to_string(), (*i).to_string()),
+                None => return az_invalid_error(Some(az)),
+            }
+        } else if let Some(azid) = &azid_param {
+            match ZONES.iter().find(|(_, i)| *i == azid.as_str()) {
+                Some((n, i)) => ((*n).to_string(), (*i).to_string()),
+                None => return az_invalid_error(None),
+            }
+        } else {
+            // the fork's response layer binds a RANDOM zone name for
+            // unset az (responses/subnets.py:31-34); the twin answers
+            // the deterministic {region}a (recorded oracledefect).
+            let az = format!("{}a", req.region);
+            match ZONES.iter().find(|(n, _)| *n == az.as_str()) {
+                Some((n, i)) => ((*n).to_string(), (*i).to_string()),
+                None => (az.clone(), String::new()),
+            }
+        };
+        let (az, availability_zone_id) = zone;
+        let default_for_az = !state.subnets.iter().any(|s| s.az == az);
         let subnet_id = state.next_id("subnet");
         let mine = tag_spec_tags(params);
         let mut subnet = Subnet {
@@ -1309,8 +1493,9 @@ fn create_subnet(req: &Request, params: &P) -> Response {
             az: az.clone(),
             state: "available".into(),
             ipv6_cidr: ipv6.clone(),
-            map_public_ip: false,
-            availability_zone_id: format!("{}use1-az6", req.region),
+            map_public_ip: default_for_az,
+            availability_zone_id,
+            is_default: default_for_az,
             ..Default::default()
         };
         subnet.ipv6_assocs = ipv6
@@ -1379,6 +1564,33 @@ fn describe_subnets(req: &Request, params: &P) -> Response {
     with_state(req, move |state| {
         let account = req.account;
         let region = req.region.clone();
+        // The fork's gate is len(ids) > len(matches) (subnets.py:
+        // 620-624), so unknown ids raise and duplicate known ids raise
+        // too (2 ids, 1 match); the raised name comes from a SET of
+        // requested strings minus a set of Subnet objects — every
+        // requested id survives that subtraction, so the fork names an
+        // arbitrary requested id (PYTHONHASHSEED order). The twin
+        // names the first unknown in request order, else the first
+        // requested id (recorded divergence for multi-id mixes).
+        if !ids.is_empty() {
+            let mut found = std::collections::BTreeSet::new();
+            for s in &state.subnets {
+                if ids.contains(&s.id) {
+                    found.insert(s.id.clone());
+                }
+            }
+            if ids.len() > found.len() {
+                let name = ids
+                    .iter()
+                    .find(|id| !state.subnets.iter().any(|s| s.id == **id))
+                    .unwrap_or(&ids[0]);
+                return ec2_error(
+                    400,
+                    "InvalidSubnetID.NotFound",
+                    &format!("The subnet ID '{}' does not exist", xml_escape(name)),
+                );
+            }
+        }
         let items: Vec<String> = state
             .subnets
             .iter()
@@ -1411,8 +1623,27 @@ fn delete_subnet(req: &Request, params: &P) -> Response {
 fn create_default_subnet(req: &Request, params: &P) -> Response {
     let az = params.str("AvailabilityZone");
     with_state(req, move |state| {
+        // moto validates the AZ name against the global table in the
+        // create_subnet walk (subnets.py:583) — the default path
+        // reaches it with the caller's az.
+        if ZONES.iter().all(|(n, _)| *n != az) {
+            return az_invalid_error(Some(&az));
+        }
         if state.vpcs.iter().all(|v| !v.is_default) {
             state.ensure_default_vpc(&req.region, req.account);
+        }
+        // The fork raises the already-exists wording FIRST, then the
+        // default-vpc gate (subnets.py:497-506).
+        if let Some(existing) = state.subnets.iter().find(|s| s.is_default && s.az == az) {
+            return ec2_error(
+                400,
+                "DefaultSubnetAlreadyExistsInAvailabilityZone",
+                &format!(
+                    "'{}' is already the default subnet in {}.",
+                    xml_escape(&existing.id),
+                    xml_escape(&az)
+                ),
+            );
         }
         let default_vpc = state
             .vpcs
@@ -1420,14 +1651,65 @@ fn create_default_subnet(req: &Request, params: &P) -> Response {
             .find(|&v| v.is_default)
             .cloned()
             .unwrap_or_default();
+        if default_vpc.id.is_empty() {
+            return ec2_error(
+                400,
+                "DefaultVpcDoesNotExist",
+                "No default VPC exists for this account in this region.",
+            );
+        }
+        // The fork's zone table carries the bare physical azid and the
+        // /20 alloc rides len(default_subnets): the Nth /20 of the
+        // default VPC's cidr (subnets.py:508-511).
+        let availability_zone_id = ZONES
+            .iter()
+            .find(|(n, _)| *n == az)
+            .map(|(_, i)| (*i).to_string())
+            .unwrap_or_default();
+        let default_count = state.subnets.iter().filter(|s| s.is_default).count();
+        let cidr = if let Some((vn, vm)) = ipv4_cidr_parts(&default_vpc.cidr) {
+            let prefix = 20u32;
+            let stride = 1u32 << (32 - prefix);
+            let addr = vn + (default_count as u32).saturating_mul(stride);
+            format!("{}/{prefix}", ipv4_dotted(addr))
+        } else {
+            // unparseable default cidr keeps the old hard block
+            "172.31.32.0/20".to_string()
+        };
+        // The fork's recreation walks the create_subnet chain, so the
+        // allocated block still rides the overlap check against the
+        // VPC's subnets (subnets.py:555-557) — once all six azs are
+        // seeded the next ladder block already belongs to the f
+        // default: the recreation 400s InvalidSubnet.Conflict.
+        let (net, mask) = match ipv4_cidr_parts(&cidr) {
+            Some(v) => v,
+            None => (0, 0),
+        };
+        for s in &state.subnets {
+            if s.vpc_id != default_vpc.id {
+                continue;
+            }
+            if let Some((sn, sm)) = ipv4_cidr_parts(&s.cidr) {
+                if cidr_overlaps((net, mask), (sn, sm)) {
+                    return ec2_error(
+                        400,
+                        "InvalidSubnet.Conflict",
+                        &format!(
+                            "The CIDR '{}' conflicts with another subnet",
+                            xml_escape(&cidr)
+                        ),
+                    );
+                }
+            }
+        }
         let subnet_id = state.next_id("subnet");
         let subnet = Subnet {
             id: subnet_id.clone(),
             vpc_id: default_vpc.id.clone(),
-            cidr: "172.31.32.0/20".into(),
+            cidr,
             az: az.clone(),
             state: "available".into(),
-            availability_zone_id: format!("{}use1-az1", req.region),
+            availability_zone_id,
             is_default: true,
             ..Default::default()
         };
