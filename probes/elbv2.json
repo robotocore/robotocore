@@ -1,6 +1,11 @@
 {
   "service": "elbv2",
-  "generated_at": "2026-11-01T17:08:06.113313+00:00",
+  "generated_at": "2026-12-04T10:25:50.029489+00:00",
+  "impl_fingerprint": {
+    "rotocore/src/services/elbv2.rs": "ad3e34d68b65464bb784ffb8fccb2118e098544bd835b22a899307aee5bb32b4",
+    "rotocore/src/services/elbv2/": "absent",
+    "crates/elbv2/src/": "absent"
+  },
   "endpoint": "http://localhost:4566",
   "counts": {
     "working": 51,
@@ -43,12 +48,12 @@
     {
       "operation": "CreateTargetGroup",
       "status": "working",
-      "message": "likely implemented (DuplicateTargetGroupName: A target group with the specified name already exists.)"
+      "message": "implemented (ValidationError)"
     },
     {
       "operation": "CreateTrustStore",
       "status": "working",
-      "message": "likely implemented (DuplicateTrustStoreName: The specified trust store name is already in use.)"
+      "message": "OK"
     },
     {
       "operation": "DeleteListener",
@@ -265,10 +270,5 @@
       "status": "working",
       "message": "likely implemented (LoadBalancerNotFound: The specified load balancer does not exist.)"
     }
-  ],
-  "impl_fingerprint": {
-    "rotocore/src/services/elbv2.rs": "812e28d9e112ca90cc6f15ae70a27adf89e2d4d515533b0100c7fc484b3fc60b",
-    "rotocore/src/services/elbv2/": "absent",
-    "crates/elbv2/src/": "absent"
-  }
+  ]
 }

@@ -440,8 +440,12 @@ pub fn fetch_default_subnets(req: &Request) -> BTreeMap<String, String> {
 }
 
 fn vpc_exists(req: &Request, vpc_id: &str) -> bool {
+    // The EC2 wire (and the twin's own parser, ec2/tests.rs) uses the
+    // singular `VpcId.N` list form — the old `VpcIds.member.1` key was
+    // silently dropped by the parser, making every VPC "exist"
+    // (round-1's census G1 caught the acceptance).
     let body = LoopbackBody::Form(
-        "Action=DescribeVpcs&Version=2016-11-15&VpcIds.member.1=".to_string() + vpc_id,
+        "Action=DescribeVpcs&Version=2016-11-15&VpcId.1=".to_string() + vpc_id,
     );
     matches!(loopback(req, "ec2", &body), Some((200, xml)) if grab_tag(&xml, "vpcId").is_some())
 }
