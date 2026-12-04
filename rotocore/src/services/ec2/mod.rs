@@ -9,6 +9,7 @@
 pub mod azones;
 pub mod ec2b;
 pub mod family_fills;
+pub mod zones;
 pub mod handlers;
 pub mod handlers_compute;
 pub mod handlers_misc;

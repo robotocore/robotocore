@@ -1,9 +1,9 @@
 {
   "service": "ec2",
-  "generated_at": "2026-11-08T19:37:53.539850+00:00",
+  "generated_at": "2026-12-04T14:41:58.039347+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/ec2.rs": "absent",
-    "rotocore/src/services/ec2/": "8b06caaa2c22368c0291138ee050e7fc649abae4ba549c3a26dc8791cdda52d2",
+    "rotocore/src/services/ec2/": "c627f59a572bf574d8ee5d6521b3a6a7ebbdffbb95b80a11c7232132ee89a5cb",
     "crates/ec2/src/": "absent"
   },
   "endpoint": "http://localhost:4566",
@@ -48,7 +48,7 @@
     {
       "operation": "AcceptVpcEndpointConnections",
       "status": "working",
-      "message": "likely implemented (InvalidVpcEndpointServiceId.NotFound: The VpcEndpointService Id 'vpce-svc-b4ebd303' does not exist)"
+      "message": "likely implemented (InvalidVpcEndpointServiceId.NotFound: The VpcEndpointService Id 'vpce-svc-9e9d69af' does not exist)"
     },
     {
       "operation": "AcceptVpcPeeringConnection",
@@ -663,7 +663,7 @@
     {
       "operation": "CreateSubnet",
       "status": "working",
-      "message": "likely implemented (InvalidVpcID.NotFound: Vpc {probe-vpc-id-id} not found)"
+      "message": "likely implemented (InvalidVpcID.NotFound: VpcID probe-vpc-id-id does not exist.)"
     },
     {
       "operation": "CreateSubnetCidrReservation",
@@ -2028,7 +2028,7 @@
     {
       "operation": "DescribeSubnets",
       "status": "working",
-      "message": "OK"
+      "message": "likely implemented (InvalidSubnetID.NotFound: The subnet ID 'probe-test-value' does not exist)"
     },
     {
       "operation": "DescribeTags",
