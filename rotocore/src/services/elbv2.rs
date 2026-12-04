@@ -440,8 +440,12 @@ pub fn fetch_default_subnets(req: &Request) -> BTreeMap<String, String> {
 }
 
 fn vpc_exists(req: &Request, vpc_id: &str) -> bool {
+    // The EC2 wire (and the twin's own parser, ec2/tests.rs) uses the
+    // singular `VpcId.N` list form — the old `VpcIds.member.1` key was
+    // silently dropped by the parser, making every VPC "exist"
+    // (round-1's census G1 caught the acceptance).
     let body = LoopbackBody::Form(
-        "Action=DescribeVpcs&Version=2016-11-15&VpcIds.member.1=".to_string() + vpc_id,
+        "Action=DescribeVpcs&Version=2016-11-15&VpcId.1=".to_string() + vpc_id,
     );
     matches!(loopback(req, "ec2", &body), Some((200, xml)) if grab_tag(&xml, "vpcId").is_some())
 }
@@ -1053,14 +1057,19 @@ pub fn listener_xml(listener: &FakeListener) -> String {
     out.push_str(&thin_tag("LoadBalancerArn", &listener.load_balancer_arn));
     out.push_str(&thin_tag("Port", &listener.port));
     out.push_str(&thin_tag("Protocol", &listener.protocol));
-    let mut certs = String::new();
-    for c in &listener.certificates {
-        certs.push_str(&format!(
-            "<member><CertificateArn>{}</CertificateArn></member>",
-            esc(c)
-        ));
+    // The fork's transform_certificates answers None for an empty list,
+    // so the <Certificates> member disappears when unset (the census L2
+    // pinned twin "Certificates: []" vs moto dropping the member).
+    if !listener.certificates.is_empty() {
+        let mut certs = String::new();
+        for c in &listener.certificates {
+            certs.push_str(&format!(
+                "<member><CertificateArn>{}</CertificateArn></member>",
+                esc(c)
+            ));
+        }
+        out.push_str(&readonly_tag("Certificates", &certs));
     }
-    out.push_str(&readonly_tag("Certificates", &certs));
     out.push_str(&thin_tag("SslPolicy", &listener.ssl_policy));
     let mut actions = String::new();
     for action in &listener.default_actions {
@@ -1932,6 +1941,13 @@ fn op_create_target_group(
     let mut unhealthy = p_string(p, "UnhealthyThresholdCount").map(|s| s.to_string());
     let mut health_path = health_check_path.clone();
     let mut matcher_eff: Option<Vec<(String, String)>> = matcher;
+    // The fork defaults the health-check protocol through the family
+    // patches (models.py:1192-1254, `kwargs.get(k) or v` for the
+    // GENEVE and TCP-family blocks) and only then the fake's
+    // `healthcheck_protocol or self.protocol` (models.py:140) — which
+    // therefore only ever fires for HTTP/HTTPS: the fork answers TCP
+    // for UDP/TLS/TCP_UDP/GENEVE, not the group's protocol (round-1
+    // live-confirmed; census L1c/L1d pin it).
     let mut hc_proto = healthcheck_protocol.clone();
     let mut protocol_version = protocol_version.clone();
 
@@ -1960,6 +1976,9 @@ fn op_create_target_group(
         timeout = timeout.or(Some(5));
         protocol_version = protocol_version.or_else(|| Some("HTTP1".to_string()));
         health_path = health_path.or_else(|| Some("/".to_string()));
+        // models.py:140 `or self.protocol`: no HTTP/HTTPS patch member
+        // carries healthcheck_protocol, so the fake's default fires.
+        hc_proto = hc_proto.or_else(|| protocol.clone());
         if matcher_eff.is_none() {
             matcher_eff = Some(vec![("HttpCode".to_string(), "200".to_string())]);
         }
@@ -2009,6 +2028,10 @@ fn op_create_target_group(
     } else {
         health_check_enabled.unwrap_or(true)
     };
+    // The fork drops IpAddressType for GENEVE entirely (models.py:
+    // 147-149: `ip_address_type or "ipv4" if protocol != "GENEVE"
+    // else None`) — even a supplied value is discarded (census L1d).
+    let geneve_tg = protocol.as_deref() == Some("GENEVE");
     let tg = FakeTargetGroup {
         arn: mk_tg_arn(req.account, &req.region, &name),
         name: name.clone(),
@@ -2044,7 +2067,11 @@ fn op_create_target_group(
         terminated: Vec::new(),
         load_balancer_arns: Vec::new(),
         target_type: target_type.clone(),
-        ip_address_type: ip_address_type.or(Some("ipv4".to_string())),
+        // The fork's GENEVE rule (models.py:147-149): no IpAddressType
+        // member at all, even when the caller supplied one.
+        ip_address_type: ip_address_type
+            .or(Some("ipv4".to_string()))
+            .filter(|_| !geneve_tg),
         attributes,
     };
     let tg_arn = tg.arn.clone();
@@ -3014,14 +3041,20 @@ fn op_create_rule(state: &mut ElbV2State, p: &BTreeMap<String, ElbVal>) -> OpRes
             .iter_mut()
             .find(|l| l.arn == listener_arn)
             .unwrap();
+        // The fork stores non-default rules in creation order and the
+        // default rule LAST in the describe walk (models.py's
+        // FakeListener.rules concats _non_default_rules then
+        // _default_rule) — the describe-time reorder lives in
+        // rules_echo_order (the 2-rule differential pinned moto
+        // [10, 20, default] where the twin answered [20, 10, default]).
         listener.rules.push(FakeRule {
-            listener_arn: listener_arn.clone(),
-            arn: rule_arn.clone(),
-            conditions: conditions.clone(),
-            actions: actions.clone(),
-            priority: priority.clone(),
-            is_default: false,
-        });
+                listener_arn: listener_arn.clone(),
+                arn: rule_arn.clone(),
+                conditions: conditions.clone(),
+                actions: actions.clone(),
+                priority: priority.clone(),
+                is_default: false,
+            });
     }
     let tg_arns: Vec<String> = actions.iter().flat_map(forward_arns_from_action).collect();
     for tg_arn in &tg_arns {
@@ -3045,6 +3078,18 @@ fn op_create_rule(state: &mut ElbV2State, p: &BTreeMap<String, ElbVal>) -> OpRes
     ))
 }
 
+/// The fork's FakeListener.rules property walks _non_default_rules in
+/// creation order THEN _default_rule; describe (both listener and
+/// rule-arn paths) echoes that walk. The vec stores [default, r1, r2]
+/// from creation, so the echo reorders: non-defaults first, default
+/// last (the 2-rule differential pinned moto [10, 20, default]).
+fn rules_echo_order(rules: &[FakeRule]) -> impl Iterator<Item = &FakeRule> {
+    rules
+        .iter()
+        .filter(|r| !r.is_default)
+        .chain(rules.iter().filter(|r| r.is_default))
+}
+
 fn describe_rules_impl(
     state: &mut ElbV2State,
     listener_arn: Option<&str>,
@@ -3066,7 +3111,7 @@ fn describe_rules_impl(
     if let Some(listener_arn) = listener_arn.filter(|s| !s.is_empty()) {
         for lb in &state.lbs {
             if let Some(listener) = lb.listeners.iter().find(|l| l.arn == listener_arn) {
-                return Ok(listener.rules.clone());
+                return Ok(rules_echo_order(&listener.rules).cloned().collect());
             }
         }
         return Err(ElbError::svc(
@@ -3077,7 +3122,7 @@ fn describe_rules_impl(
     let mut matched = Vec::new();
     for lb in &state.lbs {
         for listener in &lb.listeners {
-            for rule in &listener.rules {
+            for rule in rules_echo_order(&listener.rules) {
                 if rule_arns.contains(&rule.arn) {
                     matched.push(rule.clone());
                 }
