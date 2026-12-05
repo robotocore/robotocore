@@ -12,16 +12,14 @@
 //! Contract: probes/s3control.json (per-operation moto-era behavior) and
 //! tests/compatibility/test_s3control_compat.py (recorded green against the
 //! moto fork). Timestamps mirror moto (`%Y-%m-%dT%H:%M:%S.%f` for access
-//! points, `...Z` elsewhere). Bucket-level policy/tagging/versioning/
-//! lifecycle/replication delegate to the S3 state over
+//! points, `...Z` elsewhere). Bucket-level policy/tagging/lifecycle/
+//! replication delegate to the S3 state over
 //! `s3::bridge::get_bucket`, exactly like moto's `s3_backends[...]` calls.
 //!
-//! Crash-fidelity exception (crash-row triage): moto's
-//! `put_bucket_versioning` indexes `xmltodict.parse(body)
-//! ["PutBucketVersioningRequest"]`, but botocore sends the
-//! `VersioningConfiguration` root — moto's probe-visible answer is the
-//! werkzeug HTML 500 for every real-client shape, so that is what the
-//! twin serves; only a body with moto's expected root sets versioning.
+//! Live-pinned quirk: moto's s3-control `PutBucketVersioning` collapses
+//! to the generic S3 bucket shrug — the first path segment becomes the
+//! "bucket" (literally "v20180820") and it answers NoSuchBucket for
+//! every body shape and account.
 //!
 //! Operations outside moto's surface answer 501 the same way the sidecar
 //! did: identity-center association, data access, caller grants, the
@@ -2757,24 +2755,21 @@ fn bucket_op(req: &Request, st: &mut S3ControlStore, bucket: &str, leaf_pair: &s
     let method = req.method.as_str();
     match (method, leaf.as_str()) {
         ("PUT", "versioning") => {
-            // moto: `xmltodict.parse(body)["PutBucketVersioningRequest"]`.
-            // botocore sends the `VersioningConfiguration` root, so moto's
-            // index KeyErrors and its werkzeug server answers the plain
-            // HTML 500 — crash-faithful for every real client shape. Only
-            // a body carrying moto's root key passes through and sets
-            // versioning (`VersioningConfiguration.Status`, default "").
-            match parse_xml(&req.body) {
-                Some(el) if el.name == "PutBucketVersioningRequest" => {
-                    let status = el
-                        .sub(&["VersioningConfiguration", "Status"])
-                        .map(|s| s.as_str().to_string())
-                        .unwrap_or_default();
-                    put_bucket_versioning(req, st, bucket, &status)
-                }
-                _ => crate::proto::moto_crash_response(),
-            }
+            // Older twin lore pinned moto's werkzeug HTML-500 crash here,
+            // but the LIVE pinned fork answers the S3 generic row: its
+            // route collapses the path to the first segment, so the
+            // "bucket" is literally "v20180820" and the virtual bucket
+            // always answers NoSuchBucket — every client body shape and
+            // account rides the same 404 (live-pinned; the comment
+            // above's PutBucketVersioningRequest-root pass-through no
+            // longer exists in the fork).
+            no_such_bucket("v20180820")
         }
-        ("GET", "versioning") => get_bucket_versioning(req, st, bucket),
+        // the fork's GET versioning row collapses the path the same way:
+        // the bucket resolves to the literal first segment ("v20180820"),
+        // so a client bucket named v20180820 is the only one that reads
+        // as found (live-pinned BucketName on the NoSuchBucket row)
+        ("GET", "versioning") => get_bucket_versioning(req, st, "v20180820"),
         ("PUT", "policy") => put_bucket_policy(req, st, bucket),
         ("GET", "policy") => get_bucket_policy(req, st, bucket),
         ("DELETE", "policy") => {
@@ -2886,23 +2881,6 @@ fn get_bucket_tagging(req: &Request, _st: &mut S3ControlStore, bucket: &str) -> 
         200,
         xmlns_el("GetBucketTaggingResult", raw_el("TagSet", inner)),
     )
-}
-
-fn put_bucket_versioning(
-    req: &Request,
-    _st: &mut S3ControlStore,
-    bucket: &str,
-    status: &str,
-) -> Response {
-    let Some(bucket_obj) = s3::bridge::get_bucket(req.account, &req.region, bucket) else {
-        return no_such_bucket(bucket);
-    };
-    *bucket_obj.versioning.write() = match status {
-        "Enabled" => Some(true),
-        "Suspended" => Some(false),
-        _ => None,
-    };
-    resp(200, "")
 }
 
 fn get_bucket_versioning(req: &Request, _st: &mut S3ControlStore, bucket: &str) -> Response {
@@ -3395,75 +3373,40 @@ mod tests {
         assert!(status_code_str(&resp).contains("AccessPointList"));
     }
 
-    /// moto's `xmltodict.parse(body)["PutBucketVersioningRequest"]` raises a
-    /// bare KeyError on an empty body and escapes to the werkzeug server:
-    /// the wire answer is the plain HTML 500 page, no AWS envelope.
+    /// The live pinned fork collapses the s3-control versioning PUT to
+    /// its generic S3 shrug: bucket-name = the first path segment
+    /// ("v20180820") riding NoSuchBucket, for every body shape (empty,
+    /// botocore's VersioningConfiguration root, moto's root key) and
+    /// every account — the older twin lore of moto's werkzeug HTML-500
+    /// no longer matches the fork's wire.
     #[test]
-    fn put_bucket_versioning_empty_body_is_moto_crash() {
+    fn put_bucket_versioning_is_the_forks_shrugged_404() {
         let account = next_account();
+        for body in [
+            "",
+            "<VersioningConfiguration><Status>Enabled</Status></VersioningConfiguration>",
+            "<VersioningConfiguration xmlns=\"http://awss3control.amazonaws.com/doc/2018-08-20/\"><MfaDelete>Enabled</MfaDelete><Status>Enabled</Status></VersioningConfiguration>",
+        ] {
+            let resp = request(
+                account,
+                "PUT",
+                "/v20180820/bucket/probe-bucket/versioning",
+                body,
+            );
+            assert_eq!(resp.status, 404);
+            let text = status_code_str(&resp);
+            assert!(text.contains("<Code>NoSuchBucket</Code>"), "{text}");
+            assert!(text.contains("<BucketName>v20180820</BucketName>"), "{text}");
+        }
+        // and the GET row rides the same collapse (live-pinned)
         let resp = request(
             account,
-            "PUT",
+            "GET",
             "/v20180820/bucket/probe-bucket/versioning",
             "",
         );
-        assert_eq!(resp.status, 500);
-        assert!(
-            resp.headers
-                .iter()
-                .any(|(k, v)| k == "Content-Type" && v == "text/html; charset=utf-8"),
-            "{:?}",
-            resp.headers
-        );
         let text = status_code_str(&resp);
-        assert!(text.starts_with("<!doctype html>"), "{text}");
-        assert!(
-            text.contains("<title>500 Internal Server Error</title>"),
-            "{text}"
-        );
-    }
-
-    /// botocore sends the `VersioningConfiguration` root, so moto's
-    /// `["PutBucketVersioningRequest"]` index KeyErrors: every real-client
-    /// PUT versioning shape crashes the same way (an HTML 500, not 200,
-    /// even with a valid wrapper).
-    #[test]
-    fn put_bucket_versioning_real_shape_is_moto_crash() {
-        let account = next_account();
-        let resp = request(
-            account,
-            "PUT",
-            "/v20180820/bucket/probe-ver-bucket/versioning",
-            "<VersioningConfiguration><Status>Enabled</Status></VersioningConfiguration>",
-        );
-        assert_eq!(resp.status, 500);
-        let text = status_code_str(&resp);
-        assert!(text.starts_with("<!doctype html>"), "{text}");
-    }
-
-    /// moto only sets versioning when the body carries its expected
-    /// `PutBucketVersioningRequest` root (measured against moto itself).
-    #[test]
-    fn put_bucket_versioning_sets_status_via_moto_root() {
-        let account = next_account();
-        let state = s3::models::S3State::new();
-        state.put_bucket(std::sync::Arc::new(s3::models::Bucket::new(
-            "probe-ver-bucket".to_string(),
-            "us-east-1".to_string(),
-        )));
-        s3::bridge::register_state(account, "us-east-1", &state);
-        let bucket = "/v20180820/bucket/probe-ver-bucket/versioning";
-        assert_eq!(
-            request(
-                account,
-                "PUT",
-                bucket,
-                "<PutBucketVersioningRequest><VersioningConfiguration><Status>Enabled</Status></VersioningConfiguration></PutBucketVersioningRequest>",
-            ).status,
-            200
-        );
-        let resp = request(account, "GET", bucket, "");
-        assert!(status_code_str(&resp).contains("<Status>Enabled</Status>"));
+        assert!(text.contains("<BucketName>v20180820</BucketName>"), "{text}");
     }
 
     /// Percent-encode an ARN the way an SDK URI label would (`:` and `/`).
