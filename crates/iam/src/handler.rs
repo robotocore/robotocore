@@ -863,7 +863,10 @@ impl IamHandler {
                     escape_policy(doc)
                 )),
                 None => err(404, "NoSuchEntity",
-                    &format!("The user policy with name {} cannot be found.", policy_name)),
+                    // the fork's inline-policy ghost wording is the short
+                    // sentence (iam models.py:1306-1309 — "Policy {name}
+                    // not found"), live-pinned
+                    &format!("Policy {policy_name} not found")),
             },
             None => err(404, "NoSuchEntity",
                 &format!("The user with name {} cannot be found.", username)),
@@ -882,12 +885,14 @@ impl IamHandler {
             );
         };
         // Real AWS: deleting a policy the user does not have is NoSuchEntity
-        // (moto models.py raise NoSuchEntity in delete_user_policy too).
+        // (moto models.py raise NoSuchEntity in delete_user_policy too) with
+        // the short ghost wording (the fork's models.py:1306-1309; the twin's
+        // delete_group_policy arm already rides it).
         if !user.policies.read().contains(&policy_name) {
             return err(
                 404,
                 "NoSuchEntity",
-                &format!("The user policy with name {policy_name} cannot be found."),
+                &format!("Policy {policy_name} not found"),
             );
         }
         user.policies.write().retain(|p| *p != policy_name);
@@ -1814,7 +1819,10 @@ impl IamHandler {
                     escape_policy(doc)
                 )),
                 None => err(404, "NoSuchEntity",
-                    &format!("The group policy with name {} cannot be found.", policy_name)),
+                    // the fork's inline-policy ghost wording is the short
+                    // sentence (iam models.py:1390-1393 — "Policy {name}
+                    // not found"), live-pinned
+                    &format!("Policy {policy_name} not found")),
             },
             None => err(404, "NoSuchEntity",
                 &format!("Group {group_name} not found")),
