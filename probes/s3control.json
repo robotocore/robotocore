@@ -1,12 +1,12 @@
 {
   "service": "s3control",
-  "generated_at": "2026-12-05T02:26:18.556071+00:00",
+  "generated_at": "2026-12-05T04:05:46.650050+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/s3control.rs": "absent",
-    "rotocore/src/services/s3control/": "11a81b4d3c1de57a79f6dac41173bec935a56def439d95de2b3fafbdec550d68",
+    "rotocore/src/services/s3control/": "2b6a1568a0ca6cb5f8200453afd1b8ba6db54a0a6fff478868c17a0635a5aba0",
     "crates/s3control/src/": "absent"
   },
-  "endpoint": "http://localhost:4578",
+  "endpoint": "http://localhost:4577",
   "counts": {
     "working": 85,
     "needs_params": 0,
