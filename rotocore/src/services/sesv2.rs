@@ -54,6 +54,45 @@ fn with_scope<T>(
     f(map.entry((req.account, req.region.clone())).or_default())
 }
 
+/// The fork's sender gate: the FromEmailAddress must exist in moto's
+/// shared ses identities store (either the twin's sesv2 identities or
+/// the ses v1 registry — the same single backend on the fork) — a ghost
+/// sender answers the pinned 400 MessageRejected row.
+fn unknown_sender(req: &Request, from: &str) -> Option<Response> {
+    let known_v2 = !from.is_empty()
+        && with_scope(&store::slot::<SesV2State>("sesv2"), req, |st| {
+            st.email_identities.contains_key(from)
+                || from
+                    .rsplit_once('@')
+                    .is_some_and(|(_, domain)| st.email_identities.contains_key(domain))
+        });
+    let known_v1 = with_scope_bool(&from, req);
+    if known_v2 || known_v1 {
+        None
+    } else {
+        Some(json_error(
+            400,
+            "MessageRejected",
+            &format!("Email address not verified {from}"),
+        ))
+    }
+}
+
+/// ses v1's `_is_verified_address` row over the shared registry (the
+/// direct hit or the domain-part hit).
+fn with_scope_bool(from: &str, req: &Request) -> bool {
+    let slot = store::slot::<super::ses::SesState>("ses");
+    let map = slot.read();
+    let Some(state) = map.get(&(req.account, req.region.clone())) else {
+        return false;
+    };
+    if state.identities.contains_key(from) {
+        return true;
+    }
+    from.rsplit_once('@')
+        .is_some_and(|(_, domain)| state.identities.contains_key(domain))
+}
+
 fn body_field(v: &Value, key: &str) -> String {
     v.get(key)
         .and_then(Value::as_str)
@@ -384,7 +423,19 @@ pub fn handle(req: &Request, body: &Value, op: &str) -> Response {
             with_scope(&slot, req, |st| {
                 st.email_identities.insert(name.clone(), identity.clone());
             });
-            ok_json(identity)
+            // the fork's create_email_identity render (live-pinned:
+            // IdentityType + VerifiedForSendingStatus + the NOT_STARTED
+            // dkim set; no IdentityName/SendingEnabled/Tags)
+            ok_json(json!({
+                "IdentityType": identity_type,
+                "VerifiedForSendingStatus": false,
+                "DkimAttributes": {
+                    "SigningEnabled": false,
+                    "Status": "NOT_STARTED",
+                    "SigningAttributesOrigin": "AWS_SES",
+                    "NextSigningKeyLength": "RSA_1024_BIT",
+                },
+            }))
         }
         "ListEmailIdentities" => {
             let list: Vec<Value> = with_scope(&slot, req, |st| {
@@ -399,7 +450,23 @@ pub fn handle(req: &Request, body: &Value, op: &str) -> Response {
             let name = seg_after(&req.path, "identities");
             let got = with_scope(&slot, req, |st| st.email_identities.get(&name).cloned());
             match got {
-                Some(i) => ok_json(i),
+                // the fork's get_email_identity render (live-pinned:
+                // FeedbackForwardingStatus false, VerifiedForSendingStatus
+                // false, the NOT_STARTED dkim set, VerificationStatus
+                // "SUCCESS" — and no Tags member)
+                Some(i) => ok_json(json!({
+                    "IdentityType": if name.contains('@') { "EMAIL_ADDRESS" } else { "DOMAIN" },
+                    "FeedbackForwardingStatus": false,
+                    "VerifiedForSendingStatus": false,
+                    "DkimAttributes": {
+                        "SigningEnabled": false,
+                        "Status": "NOT_STARTED",
+                        "SigningAttributesOrigin": "AWS_SES",
+                        "NextSigningKeyLength": "RSA_1024_BIT",
+                    },
+                    "Policies": i["Policies"].clone(),
+                    "VerificationStatus": "SUCCESS",
+                })),
                 None => not_found(format!("Email identity {name} not found")),
             }
         }
@@ -1144,7 +1211,18 @@ fn handler_7(req: &Request, body: &Value, op: &str, slot: Slot<SesV2State>) -> R
             ok_json(json!({ "Tags": list }))
         }
         // ---- Send operations ----
-        "SendEmail" => ok_json(json!({ "MessageId": percent(32) })),
+        "SendEmail" => {
+            // the fork's send_email gates on moto's shared ses identities
+            // store: a ghost FromEmailAddress answers 400 MessageRejected
+            // "Email address not verified {email}" — live-pinned (the v1
+            // verify_email_identity interplay lifts the row). The twin
+            // rides its own identities store + the ses v1 registry.
+            let from = body_field(body, "FromEmailAddress");
+            match unknown_sender(req, &from) {
+                Some(err) => err,
+                None => ok_json(json!({ "MessageId": percent(32) })),
+            }
+        }
         "SendBulkEmail" => {
             let entries = body
                 .get("BulkEmailEntries")
