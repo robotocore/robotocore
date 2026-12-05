@@ -1,10 +1,10 @@
 {
   "service": "s3",
-  "generated_at": "2026-12-05T01:32:34.678079+00:00",
+  "generated_at": "2026-12-05T01:46:36.306914+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/s3.rs": "absent",
     "rotocore/src/services/s3/": "absent",
-    "crates/s3/src/": "9d8257750c878cedeb42c50efa2ab01f7d9671c53f086e7101e9ded823fd9a51"
+    "crates/s3/src/": "31ef0b2a7ca31c735c15a0c7f42f41569c68fcdac2d74695270c9e01c614a349"
   },
   "endpoint": "http://localhost:4578",
   "counts": {

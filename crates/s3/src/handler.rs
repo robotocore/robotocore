@@ -1982,6 +1982,15 @@ impl S3Handler {
             if req_is_default && bucket.region == bucket_region && bucket_region == "us-east-1" {
                 if object_lock_requested(req) {
                     *bucket.object_lock_enabled.write() = true;
+                    // the fork's lock-enabled create stores the default
+                    // config: get_object_lock_configuration then answers
+                    // "<ObjectLockEnabled>Enabled</>" (live-pinned)
+                    if bucket.object_lock_xml.read().is_none() {
+                        *bucket.object_lock_xml.write() = Some(format!(
+                            "<ObjectLockConfiguration xmlns=\"{ns}\"><ObjectLockEnabled>Enabled</ObjectLockEnabled></ObjectLockConfiguration>",
+                            ns = S3_NS
+                        ));
+                    }
                 }
                 return AwsResponse {
                     status: 200,
@@ -2004,6 +2013,21 @@ impl S3Handler {
         bucket.directory = directory;
         let lock = object_lock_requested(req);
         *bucket.object_lock_enabled.write() = lock;
+        // AWS (and the fork) force-enable versioning at creation with
+        // Object Lock: object-lock-enabled buckets are inherently
+        // versioned, and the fork's put_object echoes VersionId without
+        // a separate PutBucketVersioning (live-pinned).
+        if lock {
+            *bucket.versioning.write() = Some(true);
+        }
+        // the fork's lock-enabled create registers the config so the
+        // get_object_lock_configuration arm echoes Enabled (live-pinned)
+        if lock {
+            *bucket.object_lock_xml.write() = Some(format!(
+                "<ObjectLockConfiguration xmlns=\"{ns}\"><ObjectLockEnabled>Enabled</ObjectLockEnabled></ObjectLockConfiguration>",
+                ns = S3_NS
+            ));
+        }
         let name = bucket.name.clone();
         state.put_bucket(Arc::new(bucket));
         // Same as above: empty body + Location header (real-AWS/moto shape).
@@ -4014,6 +4038,21 @@ impl S3Handler {
         resp
     }
 
+    /// An ACTIVE (future) S3 Object-Retention row protects its version
+    /// (the fork's versioned-delete arm, live-pinned). GOVERNANCE lifts
+    /// under bypass-governance-retention, COMPLIANCE never does. An
+    /// unparseable date row fails CLOSED: it keeps protecting rather
+    /// than leaking state.
+    fn retention_will_protect(mode: &str, until: &str) -> bool {
+        if !matches!(mode, "GOVERNANCE" | "COMPLIANCE") {
+            return false;
+        }
+        match chrono::DateTime::parse_from_rfc3339(until) {
+            Ok(t) => t.with_timezone(&chrono::Utc) > chrono::Utc::now(),
+            Err(_) => true,
+        }
+    }
+
     fn delete_object(&self, req: &AwsRequest) -> AwsResponse {
         let (bucket_name, key) = Self::bucket_and_key(req);
         let state = self.get_state(req.account, &req.region);
@@ -4055,6 +4094,44 @@ impl S3Handler {
             let entry = objects.entry(key.clone()).or_default();
             match requested_version.as_deref() {
                 Some(vid) => {
+                    // the fork's object-lock rows (live-pinned): a
+                    // versioned delete of a version riding an ACTIVE
+                    // (future) GOVERNANCE/COMPLIANCE retention or an ON
+                    // legal hold answers 403 AccessDenied; the bypass
+                    // query flag lifts GOVERNANCE only, never COMPLIANCE
+                    // and never a hold; an expired RetainUntilDate frees
+                    // the version. Key-level marker creation is never
+                    // refused.
+                    let object_lock =
+                        *bucket.object_lock_enabled.read()
+                            && entry
+                                .versions
+                                .iter()
+                                .any(|v| v.version_id == vid);
+                    if object_lock {
+                        let bypass = req
+                            .query_params
+                            .get("bypass-governance-retention")
+                            .map(|s| s.eq_ignore_ascii_case("true"))
+                            .unwrap_or(false)
+                            || req
+                                .headers
+                                .get("x-amz-bypass-governance-retention")
+                                .map(|s| s.eq_ignore_ascii_case("true"))
+                                .unwrap_or(false);
+                        if let Some(v) = entry.versions.iter().find(|v| v.version_id == vid) {
+                            let hold_on = v.legal_hold.as_deref() == Some("ON");
+                            let retention_active = v.retention.as_ref().is_some_and(
+                                |(mode, until)| {
+                                    Self::retention_will_protect(mode, until)
+                                        && !(bypass && mode == "GOVERNANCE")
+                                },
+                            );
+                            if hold_on || retention_active {
+                                return AwsResponse::error(403, "AccessDenied", "Access Denied");
+                            }
+                        }
+                    }
                     entry.versions.retain(|v| v.version_id != vid);
                     entry.markers.retain(|m| m.version_id != vid);
                 }
@@ -6242,6 +6319,15 @@ impl S3Handler {
         if !Self::entry_exists(&bucket, &key) {
             return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.");
         }
+        // the fork rejects hold writes on a bucket without the lock
+        // configuration (InvalidRequest, live-pinned)
+        if !*bucket.object_lock_enabled.read() {
+            return AwsResponse::error(
+                400,
+                "InvalidRequest",
+                "Bucket is missing ObjectLockConfiguration",
+            );
+        }
         let bucket_ref = &bucket;
         let key_ref = key.clone();
         self.update_current_version(bucket_ref, &key_ref, |v| {
@@ -6286,11 +6372,13 @@ impl S3Handler {
         if !Self::entry_exists(&bucket, &key) {
             return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.");
         }
+        // the fork's gate wording carries no spaces (InvalidRequest,
+        // live-pinned: "Bucket is missing ObjectLockConfiguration")
         if !*bucket.object_lock_enabled.read() {
             return AwsResponse::error(
                 400,
                 "InvalidRequest",
-                "Bucket is missing Object Lock Configuration",
+                "Bucket is missing ObjectLockConfiguration",
             );
         }
         self.update_current_version(&bucket, &key, |v| {
