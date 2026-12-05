@@ -356,7 +356,7 @@ impl GlacierState {
         };
         let body = req.body.to_vec();
         let archive_id = md5_hex(&body);
-        let sha256 = format!("{:x}", Sha256::digest(&body));
+        let sha256 = hex::encode(Sha256::digest(&body));
         let size = body.len();
         let description = req
             .headers
@@ -740,7 +740,7 @@ impl GlacierState {
             .cloned()
             .unwrap_or_default();
         let body = req.body.to_vec();
-        let sha256 = format!("{:x}", Sha256::digest(&body));
+        let sha256 = hex::encode(Sha256::digest(&body));
         upload.parts.insert(range, body);
         headers_response(204, vec![("x-amz-sha256-tree-hash", sha256)])
     }
@@ -759,7 +759,7 @@ impl GlacierState {
         for range in ranges {
             body.extend_from_slice(&upload.parts[range]);
         }
-        let sha256 = format!("{:x}", Sha256::digest(&body));
+        let sha256 = hex::encode(Sha256::digest(&body));
         let archive_id = md5_hex(&body);
         let size = body.len();
         vault.archives.insert(
@@ -822,7 +822,7 @@ impl GlacierState {
             .map(|range| {
                 json!({
                     "RangeInBytes": range,
-                    "SHA256TreeHash": format!("{:x}", Sha256::digest(&upload.parts[*range])),
+                    "SHA256TreeHash": hex::encode(Sha256::digest(&upload.parts[*range])),
                 })
             })
             .collect();
