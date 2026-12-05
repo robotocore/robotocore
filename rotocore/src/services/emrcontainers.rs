@@ -247,36 +247,140 @@ fn str_list_param(q: &BTreeMap<String, Vec<String>>, key: &str) -> Vec<String> {
 /// whose token moves by zero). Python list-slice semantics cover negative
 /// indices (botocore validates `maxResults >= 1` client-side; moto never
 /// sees them through boto3).
+/// moto's checksum inputs: the request's query args with the pagination
+/// members (limit + token) removed (utilities/paginator.py:49-51).
+fn paged_request_args(q: &BTreeMap<String, Vec<String>>) -> Value {
+    let o: serde_json::Map<String, Value> = q
+        .iter()
+        .filter(|(k, _)| k.as_str() != "nextToken" && k.as_str() != "maxResults")
+        .map(|(k, v)| (k.clone(), json!(v)))
+        .collect();
+    Value::Object(o)
+}
+
+/// The fork's shared paginator (moto/utilities/paginator.py). The token is
+/// botocore's TokenEncoder shape — base64 of the JSON
+/// `{"parameterChecksum": <hash of the request args>, "uniqueAttributes":
+/// "<attr values, |-joined>"}` — and three error rows live-pin against the
+/// fork: a junk token answers `Invalid Token: Invalid token`, a checksum
+/// mismatch answers `Invalid Token: Input inconsistent with page token:
+/// {parsed}`, and a token whose uniqueAttributes no longer matches any
+/// item answers `Invalid Token: Resource not found!`. moto's checksum is
+/// Python's process-random hash, so the twin mints a deterministic FNV-1a
+/// one ([awscall] mint; page tokens never cross engine processes).
+///
+/// The resume predicate runs over the SORTED list (moto sorts the backend
+/// list before paginating); the token's uniqueAttributes names the first
+/// row of the next page (utilities/paginator.py:198-201).
 fn paginated_list(
     full_list: Vec<Value>,
     sort_key: &str,
     max_results: i64,
     token: Option<&str>,
+    request_args: &Value,
 ) -> Result<(Vec<Value>, Value), Response> {
-    let start: i64 = match token {
-        None | Some("") => 0,
-        Some(t) => t.parse::<i64>().map_err(|_| {
-            internal_error(format!("invalid literal for int() with base 10: '{t}'"))
-        })?,
-    };
+    let checksum = fork_param_checksum(request_args);
     let mut sorted = full_list;
     sorted.sort_by(|a, b| {
         let ka = a[sort_key].as_str().unwrap_or_default();
         let kb = b[sort_key].as_str().unwrap_or_default();
         ka.cmp(kb)
     });
+    let start: usize = match token {
+        None | Some("") => 0,
+        Some(t) => {
+            let parsed = decode_moto_token(t)?;
+            let saved = parsed
+                .get("parameterChecksum")
+                .and_then(|v| v.as_i64())
+                .ok_or_else(|| invalid_token("Invalid Token: Invalid token"))?;
+            if saved != checksum {
+                return Err(invalid_token(&format!(
+                    "Invalid Token: Input inconsistent with page token: {}",
+                    serde_json::to_string(&parsed).unwrap_or_default()
+                )));
+            }
+            let attrs = parsed
+                .get("uniqueAttributes")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string();
+            let index = sorted.iter().position(|item| {
+                match item.get(sort_key).and_then(|v| v.as_str()) {
+                    Some(v) => v == attrs,
+                    None => false,
+                }
+            });
+            match index {
+                Some(i) => i,
+                // moto's predicate never matches: "Resource not found!"
+                None => return Err(invalid_token("Invalid Token: Resource not found!")),
+            }
+        }
+    };
     let (s, e) = py_range(
         sorted.len() as i64,
-        start,
-        start.saturating_add(max_results),
+        start as i64,
+        start as i64 + max_results,
     );
     let page: Vec<Value> = sorted[s..e].to_vec();
-    let next_token = if page.len() as i64 == max_results {
-        json!(start.saturating_add(max_results).to_string())
+    // moto builds the next token from the item ON the next page's first
+    // row (results[index_end], utilities/paginator.py:198-201), not the
+    // last shipped row.
+    let next_token = if !page.is_empty() && e < sorted.len() {
+        let next_item = &sorted[e];
+        let attrs = next_item[sort_key].as_str().unwrap_or_default();
+        let token_dict = serde_json::json!({
+            "parameterChecksum": checksum,
+            "uniqueAttributes": attrs,
+        });
+        Value::String(base64_json(&token_dict))
     } else {
         Value::Null
     };
     Ok((page, next_token))
+}
+
+/// The fork's InvalidToken wire row: 400 JSON (`{"__type": "InvalidToken",
+/// "message": ...}` — live-pinned body).
+fn invalid_token(message: &str) -> Response {
+    json_error(400, "InvalidToken", message)
+}
+
+/// Stable FNV-1a over the canonical JSON of the request's non-pagination
+/// args (moto uses process-random Python hash; the twin picks a
+/// deterministic stand-in so restarts stay valid).
+fn fork_param_checksum(args: &Value) -> i64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in serde_json::to_string(args).unwrap_or_default().as_bytes() {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x100_0000_01b3);
+    }
+    hash as i64
+}
+
+/// botocore's TokenEncoder: `json.dumps(dict)` (default separators) base64
+/// wrapped in standard padding.
+fn base64_json(v: &Value) -> String {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD.encode(
+        serde_json::to_string(v).unwrap_or_default().as_bytes(),
+    )
+}
+
+/// Decode on the fork's grammar: standard base64 -> JSON object. Anything
+/// else rides the pinned "Invalid token" row.
+fn decode_moto_token(token: &str) -> Result<Value, Response> {
+    use base64::Engine as _;
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(token.as_bytes())
+        .map_err(|_| invalid_token("Invalid Token: Invalid token"))?;
+    let v: Value = serde_json::from_slice(&raw)
+        .map_err(|_| invalid_token("Invalid Token: Invalid token"))?;
+    if !v.is_object() {
+        return Err(invalid_token("Invalid Token: Invalid token"));
+    }
+    Ok(v)
 }
 
 /// Python `list[a:b]` index normalization (step 1): negative indices count
@@ -400,6 +504,7 @@ fn list_virtual_clusters(
     st: &PartitionState,
     q: &BTreeMap<String, Vec<String>>,
 ) -> Result<Response, Response> {
+    let request_args = paged_request_args(q);
     let provider_id = opt_str_param(q, "containerProviderId").unwrap_or_default();
     let provider_type = opt_str_param(q, "containerProviderType")
         .unwrap_or_else(|| DEFAULT_CONTAINER_PROVIDER_TYPE.to_string());
@@ -445,7 +550,13 @@ fn list_virtual_clusters(
                 .unwrap_or(false)
         });
     }
-    let (page, token) = paginated_list(clusters, "name", max_results, token.as_deref())?;
+    let (page, token) = paginated_list(
+        clusters,
+        "name",
+        max_results,
+        token.as_deref(),
+        &request_args,
+    )?;
     Ok(ok(json!({ "virtualClusters": page, "nextToken": token })))
 }
 
@@ -624,6 +735,7 @@ fn list_job_runs(
     virtual_cluster_id: &str,
     q: &BTreeMap<String, Vec<String>>,
 ) -> Result<Response, Response> {
+    let request_args = paged_request_args(q);
     let created_before = opt_str_param(q, "createdBefore").unwrap_or_default();
     let created_after = opt_str_param(q, "createdAfter").unwrap_or_default();
     let name = opt_str_param(q, "name").unwrap_or_default();
@@ -671,7 +783,13 @@ fn list_job_runs(
                 .unwrap_or(false)
         });
     }
-    let (page, token) = paginated_list(jobs, "id", max_results, token.as_deref())?;
+    let (page, token) = paginated_list(
+        jobs,
+        "id",
+        max_results,
+        token.as_deref(),
+        &request_args,
+    )?;
     Ok(ok(json!({ "jobRuns": page, "nextToken": token })))
 }
 
@@ -753,6 +871,12 @@ mod tests {
     use super::*;
     use bytes::Bytes;
     use std::collections::HashMap;
+
+    /// The fork's TokenEncoder writes `"uniqueAttributes": "<value>"`; the
+    /// test helper re-extracts that string from a decoded page token.
+    fn jd64(decoded: &serde_json::Value) -> serde_json::Value {
+        decoded["uniqueAttributes"].clone()
+    }
 
     fn scope() -> u64 {
         // unique account per test for state isolation
@@ -964,7 +1088,25 @@ mod tests {
         );
         let resp = body_of(&dispatch(&r).unwrap());
         assert_eq!(resp["virtualClusters"].as_array().unwrap().len(), 1);
-        assert_eq!(resp["nextToken"], json!("1"));
+        // moto's token names the first row of the NEXT page (utilities/
+        // paginator.py:198-201): decode it and cross-check by resuming.
+        let tok = resp["nextToken"].as_str().unwrap().to_string();
+        let decoded = decode_moto_token(&tok).unwrap();
+        assert!(decoded["uniqueAttributes"].is_string());
+        let r = req_for(
+            acct,
+            "GET",
+            &format!("/virtualclusters?states=RUNNING&maxResults=5&nextToken={}", urlencoding::encode(&tok)),
+            json!({}),
+        );
+        let resp2 = body_of(&dispatch(&r).unwrap());
+        assert!(resp2["virtualClusters"].as_array().map(|a| !a.is_empty()).unwrap_or(false), "resume body: {resp2}");
+        assert_eq!(
+            jd64(&decoded),
+            json!(resp2["virtualClusters"].as_array().unwrap()[0]["name"]
+                .as_str()
+                .unwrap())
+        );
     }
 
     #[test]
@@ -1206,15 +1348,29 @@ mod tests {
         let resp = body_of(&dispatch(&r).unwrap());
         let runs = resp["jobRuns"].as_array().unwrap();
         assert_eq!(runs.len(), 2);
-        assert_eq!(resp["nextToken"], json!("2"));
+        let next = resp["nextToken"].as_str().unwrap().to_string();
+        let decoded = decode_moto_token(&next).unwrap();
+        assert!(decoded["uniqueAttributes"].is_string());
         let ids: Vec<&str> = runs.iter().map(|j| j["id"].as_str().unwrap()).collect();
         let mut sorted = ids.clone();
         sorted.sort();
         assert_eq!(ids, sorted);
 
-        let r = req_for(acct, "GET", &format!("{url}&nextToken=2"), json!({}));
+        // resuming rides the token's uniqueAttributes: the next page
+        // starts with exactly the row the token named
+        let r = req_for(
+            acct,
+            "GET",
+            &format!("{url}&nextToken={}", urlencoding::encode(&next)),
+            json!({}),
+        );
         let resp = body_of(&dispatch(&r).unwrap());
-        assert_eq!(resp["jobRuns"].as_array().unwrap().len(), 1);
+        let resumed = resp["jobRuns"].as_array().unwrap();
+        assert_eq!(resumed.len(), 1);
+        assert_eq!(
+            jd64(&decoded),
+            json!(resumed[0]["id"].as_str().unwrap())
+        );
         assert_eq!(resp["nextToken"], Value::Null);
 
         // moto's name filter: substring of the filter param (`job in name`).
@@ -1387,24 +1543,54 @@ mod tests {
             }
             v
         };
-        // exact page → token equals the next offset (string on the wire)
-        let (page, tok) = paginated_list(mk(3), "id", 2, None).unwrap();
+        let args = json!({});
+        // exact page → moto-shaped token naming the next page's first row
+        let (page, tok) = paginated_list(mk(3), "id", 2, None, &args).unwrap();
         assert_eq!(page.len(), 2);
-        assert_eq!(tok, json!("2"));
-        // partial page → null token
-        let (page, tok) = paginated_list(mk(3), "id", 2, Some("2")).unwrap();
+        let decoded = decode_moto_token(tok.as_str().unwrap()).unwrap();
+        assert_eq!(decoded["uniqueAttributes"], json!("j00000000000000002"));
+        // the token round-trips: resuming yields the third row and no token
+        let (page, tok) =
+            paginated_list(mk(3), "id", 2, tok.as_str(), &args).unwrap();
         assert_eq!(page.len(), 1);
+        assert_eq!(page[0]["id"], json!("j00000000000000002"));
         assert_eq!(tok, Value::Null);
-        // token past the end → empty page, null token
-        let (_, tok) = paginated_list(mk(3), "id", 2, Some("9")).unwrap();
+        // junk token → the fork's pinned InvalidToken row (not a crash)
+        let err = paginated_list(mk(3), "id", 2, Some("probe-token-7997"), &args)
+            .unwrap_err();
+        assert_eq!(err.status, 400);
+        let text = serde_json::from_slice::<serde_json::Value>(&err.body).unwrap();
+        assert_eq!(text["__type"], json!("InvalidToken"));
+        assert_eq!(text["message"], json!("Invalid Token: Invalid token"));
+        // a checksum mismatch carries the parsed token in the row
+        let (_, tok) = paginated_list(mk(4), "id", 2, None, &args).unwrap();
+        let other_args = json!({"states": ["RUNNING"]});
+        let err = paginated_list(mk(4), "id", 2, tok.as_str(), &other_args)
+            .unwrap_err();
+        assert_eq!(err.status, 400);
+        let text = serde_json::from_slice::<serde_json::Value>(&err.body).unwrap();
+        assert!(matches!(
+            text["message"].as_str(),
+            Some(m) if m.starts_with("Invalid Token: Input inconsistent with page token:")
+        ));
+        // token naming a row that no longer exists → Resource not found!
+        let err = paginated_list(mk(2), "id", 2, tok.as_str(), &args).unwrap_err();
+        let text = serde_json::from_slice::<serde_json::Value>(&err.body).unwrap();
+        assert_eq!(text["message"], json!("Invalid Token: Resource not found!"));
+        // resume at the head: a full page consumes the tail → null token
+        let (_, tok_head) = paginated_list(mk(3), "id", 1, None, &args).unwrap();
+        let (page, tok) =
+            paginated_list(mk(3), "id", 3, tok_head.as_str(), &args).unwrap();
+        assert_eq!(page.len(), 2);
         assert_eq!(tok, Value::Null);
         // empty list
-        let (page, tok) = paginated_list(Vec::new(), "id", 100, None).unwrap();
+        let (page, tok) = paginated_list(Vec::new(), "id", 100, None, &args).unwrap();
         assert!(page.is_empty());
         assert_eq!(tok, Value::Null);
-        // degenerate maxResults=0: moto's `len == maxResults` rule applies
-        let (page, tok) = paginated_list(mk(2), "id", 0, None).unwrap();
+        // degenerate maxResults=0: an EMPTY page mints no token (moto's
+        // `if results_page` guard, utilities/paginator.py:199)
+        let (page, tok) = paginated_list(mk(2), "id", 0, None, &args).unwrap();
         assert!(page.is_empty());
-        assert_eq!(tok, json!("0"));
+        assert_eq!(tok, Value::Null);
     }
 }
