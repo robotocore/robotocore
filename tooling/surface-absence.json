@@ -3,9 +3,9 @@
  "counts": {
   "absent_moto_crash_faithful": 2,
   "absent_no_handler": 317,
-  "legacy_gap": 3,
+  "legacy_gap": 0,
   "modeled_deny": 84,
-  "not_implemented": 406
+  "not_implemented": 403
  },
  "services": {
   "account": {
@@ -1678,20 +1678,6 @@
     "status": "not_implemented"
    }
   },
-  "s3": {
-   "PutObjectAcl": {
-    "class": "legacy_gap",
-    "decided_in": "wave-11 ledger row (surface-absence manifest build)",
-    "evidence": "stale probe row: the twin arm serves the op \u2014 crates/s3/src/handler.rs:538 (`\"PutObjectAcl\" => self.put_object_acl(&req)`); fork handler moto/s3/responses.py:2111 put_object_acl; fresh-session verification answers 200 (verified 2026-10-24 and re-verified 2026-10-25), while the fleet-sweep probe still records an error envelope: after a PutObject probe on the same botocore session the request resolves through the empty-op catch-all at crates/s3/src/handler.rs:636 (400 NotImplemented, 'The operation  is not implemented') \u2014 a probe-client artifact, not twin absence",
-    "status": "not_implemented"
-   },
-   "UploadPartCopy": {
-    "class": "legacy_gap",
-    "decided_in": "wave-11 ledger row (surface-absence manifest build)",
-    "evidence": "stale probe row: the twin copy machinery serves the op \u2014 crates/s3/src/handler.rs:1918 (PUT with uploadId and x-amz-copy-source routes to the copy path); fork handler moto/s3/responses.py:2578 upload_part_copy; fresh-session verification answers 200 with CopyPartResult (verified 2026-10-24 and re-verified 2026-10-25), while the fleet sweep reproduces the same single-session degradation the PutObjectAcl row shows (400 NotImplemented via the empty-op catch-all, handler.rs:636) \u2014 a probe artifact, not absence",
-    "status": "not_implemented"
-   }
-  },
   "s3control": {
    "AssociateAccessGrantsIdentityCenter": {
     "class": "absent_no_handler",
@@ -2091,12 +2077,6 @@
     "class": "absent_no_handler",
     "decided_in": "wave-11 ledger row (surface-absence manifest build)",
     "evidence": "moto 5.2.4 fork (JackDanger/moto@robotocore/all-fixes 2016563fd): timestreaminfluxdb/responses.py has no `reboot_db_instance` handler \u2014 moto dispatch raises NotImplementedError(\"The <action> action has not been implemented\") \u2192 HTTP 501 ; the twin mirrors moto's absence with the gateway NotImplemented 501",
-    "status": "not_implemented"
-   },
-   "UntagResource": {
-    "class": "legacy_gap",
-    "decided_in": "wave-11 ledger row (surface-absence manifest build)",
-    "evidence": "genuine fork-present residual: moto implements it \u2014 fork handler moto/timestreaminfluxdb/responses.py:92 untag_resource; the twin has no arm (rotocore/src/services/timestreaminfluxdb.rs names no UntagResource deny) and answers 501 \u2014 verified live 2026-10-24; needs the wave port",
     "status": "not_implemented"
    },
    "UpdateDbCluster": {
