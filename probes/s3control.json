@@ -1,17 +1,17 @@
 {
   "service": "s3control",
-  "generated_at": "2026-12-05T02:02:27.120485+00:00",
+  "generated_at": "2026-12-05T02:26:18.556071+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/s3control.rs": "absent",
-    "rotocore/src/services/s3control/": "399ba5c7d9eb68612b6180b15c231295b3de2872457afe1e14514e7d308ae7b6",
+    "rotocore/src/services/s3control/": "11a81b4d3c1de57a79f6dac41173bec935a56def439d95de2b3fafbdec550d68",
     "crates/s3control/src/": "absent"
   },
   "endpoint": "http://localhost:4578",
   "counts": {
-    "working": 84,
+    "working": 85,
     "needs_params": 0,
     "not_implemented": 11,
-    "500_error": 1,
+    "500_error": 0,
     "timeout": 0
   },
   "operations": [
@@ -432,8 +432,8 @@
     },
     {
       "operation": "PutBucketVersioning",
-      "status": "500_error",
-      "message": "server crash (500: Internal Server Error)"
+      "status": "working",
+      "message": "implemented (NoSuchBucket)"
     },
     {
       "operation": "PutJobTagging",

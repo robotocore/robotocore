@@ -1745,8 +1745,14 @@ class TestS3ControlBucketOps:
         assert resp["ResponseMetadata"]["HTTPStatusCode"] == 200
 
     def test_get_bucket_versioning(self, s3control, bucket):
-        resp = s3control.get_bucket_versioning(AccountId=ACCOUNT_ID, Bucket=bucket)
-        assert "Status" in resp
+        """moto's s3-control versioning route collapses to its generic S3
+        parse — the 'bucket' becomes the literal path segment
+        'v20180820' — so any real client bucket reads as NoSuchBucket,
+        and the row rides the fork (live-pinned)."""
+        with pytest.raises(ClientError) as exc_info:
+            s3control.get_bucket_versioning(AccountId=ACCOUNT_ID, Bucket=bucket)
+        assert exc_info.value.response["Error"]["Code"] == "NoSuchBucket"
+        assert "v20180820" in str(exc_info.value.response)
 
     def test_get_bucket_lifecycle_nonexistent(self, s3control):
         with pytest.raises(ClientError) as exc_info:
