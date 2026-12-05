@@ -301,6 +301,26 @@ fn handle(req: &Request, st: &mut State, p: &Value, region: &str, account: u64) 
             }
             ok(&json!({}))
         }
+        // moto's untag_resource: strip the named keys from the arn's tag
+        // list; the ARN is not validated (a ghost arn is a no-op) and the
+        // response is {} (live-pinned both engines).
+        "UntagResource" => {
+            let arn = p.get("resourceArn").and_then(Value::as_str).unwrap_or("");
+            let keys: Vec<String> = p
+                .get("tagKeys")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(|s| s.to_string())
+                        .collect()
+                })
+                .unwrap_or_default();
+            if let Some((_, existing)) = st.tags.iter_mut().find(|(a, _)| a == arn) {
+                existing.retain(|(ek, _)| !keys.contains(ek));
+            }
+            ok(&json!({}))
+        }
         "ListTagsForResource" => {
             let arn = p.get("resourceArn").and_then(Value::as_str).unwrap_or("");
             let tags: Vec<(String, String)> = st
