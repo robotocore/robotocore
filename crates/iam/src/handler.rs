@@ -2316,13 +2316,19 @@ impl IamHandler {
     fn list_entities_for_policy(&self, req: &AwsRequest) -> AwsResponse {
         let arn = get_param(req, "PolicyArn").unwrap_or_default();
         let state = self.get_state(req.account);
-        let policy = match state.get_policy(&arn) {
-            Some(p) => p,
-            None => return err(404, "NoSuchEntity", &format!("Policy {arn} not found")),
-        };
+        let policy = state.get_policy(&arn);
+        // moto's list_entities_for_policy answers the 200-empty envelope
+        // even on a ghost PolicyArn (live-pinned: both the unattached and
+        // the ghost rows ride it), so an absent policy simply renders the
+        // empty lists instead of the twin's old 404.
         let mut body = String::new();
         body.push_str("<PolicyGroups>");
-        for g in policy.attached_groups.read().iter() {
+        for g in policy
+            .as_ref()
+            .map(|p| p.attached_groups.read().clone())
+            .unwrap_or_default()
+            .iter()
+        {
             if let Some(group) = state.get_group(g) {
                 body.push_str(&format!(
                     "<member><GroupName>{}</GroupName><GroupId>{}</GroupId></member>",
@@ -2332,7 +2338,12 @@ impl IamHandler {
             }
         }
         body.push_str("</PolicyGroups><PolicyRoles>");
-        for r in policy.attached_roles.read().iter() {
+        for r in policy
+            .as_ref()
+            .map(|p| p.attached_roles.read().clone())
+            .unwrap_or_default()
+            .iter()
+        {
             if let Some(role) = state.get_role(r) {
                 body.push_str(&format!(
                     "<member><RoleName>{}</RoleName><RoleId>{}</RoleId></member>",
@@ -2342,7 +2353,12 @@ impl IamHandler {
             }
         }
         body.push_str("</PolicyRoles><PolicyUsers>");
-        for u in policy.attached_users.read().iter() {
+        for u in policy
+            .as_ref()
+            .map(|p| p.attached_users.read().clone())
+            .unwrap_or_default()
+            .iter()
+        {
             if let Some(user) = state.get_user(u) {
                 body.push_str(&format!(
                     "<member><UserName>{}</UserName><UserId>{}</UserId></member>",
