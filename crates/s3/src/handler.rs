@@ -4808,7 +4808,7 @@ impl S3Handler {
         {
             return e;
         }
-        let tags = {
+        let (tags, resolved_vid) = {
             let objects = bucket.objects.read();
             match objects.get(&key) {
                 Some(entry) => {
@@ -4817,9 +4817,12 @@ impl S3Handler {
                         .get("versionId")
                         .and_then(|vid| entry.versions.iter().position(|v| v.version_id == *vid))
                         .unwrap_or(0);
-                    entry.versions[idx].tags.clone()
+                    (
+                        entry.versions[idx].tags.clone(),
+                        Some(entry.versions[idx].version_id.clone()),
+                    )
                 }
-                None => Vec::new(),
+                None => (Vec::new(), None),
             }
         };
         let mut tag_xml = String::new();
@@ -4835,6 +4838,17 @@ impl S3Handler {
             ns = S3_NS,
             tags = tag_xml
         );
+        // moto (and AWS) ride the resolved version's id on the
+        // x-amz-version-id response header (botocore maps it into the
+        // parsed VersionId member — the XML body carries none);
+        // unversioned buckets echo nothing (live-pinned).
+        if let Some(vid) = resolved_vid {
+            if vid != NULL_VERSION_ID {
+                let mut resp = AwsResponse::xml(200, body);
+                resp.headers.push(("x-amz-version-id".to_string(), vid));
+                return resp;
+            }
+        }
         AwsResponse::xml(200, body)
     }
 
