@@ -1,7 +1,12 @@
 {
   "service": "route53",
-  "generated_at": "2026-11-01T17:08:06.113313+00:00",
-  "endpoint": "http://localhost:4566",
+  "generated_at": "2026-12-05T02:02:24.842350+00:00",
+  "impl_fingerprint": {
+    "rotocore/src/services/route53.rs": "ed2f7b75fb62c9ca57da2f6b9c9f108eb38be999a439e0f4817f1e1af49ee2c6",
+    "rotocore/src/services/route53/": "absent",
+    "crates/route53/src/": "absent"
+  },
+  "endpoint": "http://localhost:4578",
   "counts": {
     "working": 71,
     "needs_params": 0,
@@ -365,10 +370,5 @@
       "status": "working",
       "message": "likely implemented (NoSuchTrafficPolicyInstance: No traffic policy instance found with ID probe-id-id)"
     }
-  ],
-  "impl_fingerprint": {
-    "rotocore/src/services/route53.rs": "22686402730b1b4a2dbb3d5daf5e7c376f2307b309440689e4c45a1c4de354e1",
-    "rotocore/src/services/route53/": "absent",
-    "crates/route53/src/": "absent"
-  }
+  ]
 }

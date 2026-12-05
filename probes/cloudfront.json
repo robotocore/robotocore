@@ -1,12 +1,12 @@
 {
   "service": "cloudfront",
-  "generated_at": "2026-12-04T11:37:55.523419+00:00",
+  "generated_at": "2026-12-05T02:02:22.980922+00:00",
   "impl_fingerprint": {
-    "rotocore/src/services/cloudfront.rs": "9ed55f26e1eba1582a957dc971b78f5d42fd8a1ac67b593df017f5108a4fa9a7",
+    "rotocore/src/services/cloudfront.rs": "cf1f8b4e5dd07323218becc093a168f2584d44cef81ded0beb6202e223d8d8f5",
     "rotocore/src/services/cloudfront/": "absent",
     "crates/cloudfront/src/": "absent"
   },
-  "endpoint": "http://localhost:4566",
+  "endpoint": "http://localhost:4578",
   "counts": {
     "working": 166,
     "needs_params": 0,
