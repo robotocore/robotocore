@@ -316,9 +316,9 @@ impl SentEmail {
 }
 
 #[derive(Default)]
-struct SesState {
+pub struct SesState {
     /// identity string → is-email-address flag (moto's `email_identities`).
-    identities: BTreeMap<String, bool>,
+    pub identities: BTreeMap<String, bool>,
     /// Accepted messages in send order, for `GET /_robotocore/ses/messages`
     /// (LocalStack's process-global `EMAILS` dict, scoped per account/region).
     sent_messages: Vec<SentEmail>,

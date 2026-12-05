@@ -1,7 +1,12 @@
 {
   "service": "sesv2",
-  "generated_at": "2026-11-01T17:08:06.113313+00:00",
-  "endpoint": "http://localhost:4786",
+  "generated_at": "2026-12-05T03:11:53.676139+00:00",
+  "impl_fingerprint": {
+    "rotocore/src/services/sesv2.rs": "8f06fb5dbcd931353f5a97676b1077d6fca8a36b0f32bdaafa27e189bdd1426a",
+    "rotocore/src/services/sesv2/": "absent",
+    "crates/sesv2/src/": "absent"
+  },
+  "endpoint": "http://localhost:4578",
   "counts": {
     "working": 108,
     "needs_params": 0,
@@ -560,10 +565,5 @@
       "status": "working",
       "message": "OK"
     }
-  ],
-  "impl_fingerprint": {
-    "rotocore/src/services/sesv2.rs": "e28d5d57990ae5e46f7c6bfdb7f4abed9e74ce5e130c7a792d033204b449e405",
-    "rotocore/src/services/sesv2/": "absent",
-    "crates/sesv2/src/": "absent"
-  }
+  ]
 }
