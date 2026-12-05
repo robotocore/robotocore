@@ -14,7 +14,7 @@ pub enum S3Error {
     #[error("BucketAlreadyOwnedByYou: A bucket with the same name already exists, owned by you")]
     BucketAlreadyOwnedByYou,
 
-    #[error("NoSuchKey: The specified key does not exist")]
+    #[error("NoSuchKey: The specified key does not exist.")]
     NoSuchKey,
 
     #[error("NoSuchUpload: The specified multipart upload does not exist")]
@@ -89,7 +89,7 @@ impl S3Error {
             S3Error::BucketAlreadyOwnedByYou => {
                 "A bucket with the same name already exists, owned by you"
             }
-            S3Error::NoSuchKey => "The specified key does not exist",
+            S3Error::NoSuchKey => "The specified key does not exist.",
             S3Error::NoSuchUpload => "The specified multipart upload does not exist",
             S3Error::NoSuchBucketPolicy => "The bucket policy does not exist",
             S3Error::NoSuchCORSConfiguration => "The CORS configuration does not exist",
