@@ -1654,6 +1654,9 @@ impl CloudwatchHandler {
             // divergence deliberately inherited from the oracle.
             "StateValue": "OK",
             "StateReason": "Unchecked: Initial alarm creation",
+            // The fork's create path stores the literal "{}"
+            // (models.py:178 state_reason_data = "{}" — the describe
+            // member renders it verbatim, census W3).
             "StateReasonData": "{}",
             "StateUpdatedTimestamp": now,
             "MetricName": str_param(&req.params, "MetricName"),
@@ -1823,6 +1826,16 @@ impl CloudwatchHandler {
 
     fn set_alarm_state(&self, req: &AwsRequest) -> AwsResponse {
         let name = str_param(&req.params, "AlarmName");
+        // The fork's set_alarm_state json.loads-guards StateReasonData
+        // when PASSED, before its own ResourceNotFound lookup and before
+        // the stateValue enum check (models.py:968-977 → InvalidFormat
+        // "Unknown"). Bad JSON answers 400 InvalidFormat "Unknown" on
+        // both engines.
+        if let Some(reason_data) = as_str(req.params.get("StateReasonData")) {
+            if serde_json::from_str::<Value>(reason_data.as_str()).is_err() {
+                return Self::error_for(req, 400, "InvalidFormat", "Unknown");
+            }
+        }
         let state = self.get_state(req.account, &req.region);
         // Guard scoping as in evaluate_alarms: both alarm-store write guards
         // live only inside this block. Delivery below must run with the
@@ -1848,8 +1861,15 @@ impl CloudwatchHandler {
                     if let Some(reason) = as_str(req.params.get("StateReason")) {
                         alarm["StateReason"] = json!(reason);
                     }
+                    // The fork's update_state stores whatever came in —
+                    // a SetAlarmState WITHOUT StateReasonData resets the
+                    // member to null (models.py:198 state_reason_data =
+                    // reason_data; the serialize renders it as a JSON
+                    // null which botocore decodes None — census W4).
                     if let Some(reason_data) = as_str(req.params.get("StateReasonData")) {
                         alarm["StateReasonData"] = json!(reason_data);
+                    } else {
+                        alarm["StateReasonData"] = Value::Null;
                     }
                     let old_state = field_str(alarm, "StateValue");
                     alarm["StateValue"] = json!(value);
@@ -1960,23 +1980,24 @@ impl CloudwatchHandler {
         let name = str_param(&req.params, "DashboardName");
         let body = str_param(&req.params, "DashboardBody");
         if serde_json::from_str::<Value>(&body).is_err() {
-            return Self::error_for(
-                req,
-                400,
-                "InvalidParameterValue",
-                "The value of DashboardBody must be valid JSON",
-            );
+            // The fork's wording — InvalidParameterInput "Body is
+            // invalid JSON" (moto cloudwatch put_dashboard).
+            return Self::error_for(req, 400, "InvalidParameterInput", "Body is invalid JSON");
         }
         let state = self.get_state(req.account, &req.region);
         let entry = json!({
             "DashboardName": name.clone(),
-            "DashboardArn": format!("arn:aws:cloudwatch:{}:{}:dashboard/{}", req.region, req.account, name),
+            // The fork's dashboard ARNs carry NO region segment
+            // (arn:aws:cloudwatch::<acct>:dashboard/... — census W7b).
+            "DashboardArn": format!("arn:aws:cloudwatch::{}:dashboard/{}", req.account, name),
             "DashboardBody": body.clone(),
             "LastModified": default_ts_str(),
             "Size": body.len(),
         });
         state.dashboards.write().insert(name, entry);
-        AwsResponse::json(200, json!({}))
+        // The fork's put answers the (empty) validation-message list
+        // member, not a bare {} (census W7-put-dash).
+        AwsResponse::json(200, json!({ "DashboardValidationMessages": [] }))
     }
 
     fn get_dashboard(&self, req: &AwsRequest) -> AwsResponse {
@@ -1992,12 +2013,7 @@ impl CloudwatchHandler {
                     "DashboardBody": entry.get("DashboardBody").cloned().unwrap_or(Value::Null)
                 }),
             ),
-            None => Self::error_for(
-                req,
-                400,
-                "ResourceNotFound",
-                &format!("Dashboard {name} does not exist"),
-            ),
+            None => Self::error_for(req, 404, "ResourceNotFound", "Dashboard does not exist"),
         }
     }
 
@@ -2029,11 +2045,16 @@ impl CloudwatchHandler {
         let mut dashboards = state.dashboards.write();
         for name in &names {
             if !dashboards.contains_key(name) {
+                // The fork's model renders the missing list inline
+                // (models.py:950-958 "The specified dashboard does not
+                // exist. [{db_list}]", wrapped up as a 404
+                // ResourceNotFound — census W6-family drift, round-1
+                // finding 3).
                 return Self::error_for(
                     req,
-                    400,
+                    404,
                     "ResourceNotFound",
-                    &format!("Dashboard {name} does not exist"),
+                    &format!("The specified dashboard does not exist. [{name}]"),
                 );
             }
         }
