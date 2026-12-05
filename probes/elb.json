@@ -1,7 +1,12 @@
 {
   "service": "elb",
-  "generated_at": "2026-11-01T17:08:06.113313+00:00",
-  "endpoint": "http://localhost:4566",
+  "generated_at": "2026-12-05T03:15:00.331319+00:00",
+  "impl_fingerprint": {
+    "rotocore/src/services/elb.rs": "e538bd01b7fa217c6e00aedbc7d7fbadf43380f2e203287d729faa97e8839e4e",
+    "rotocore/src/services/elb/": "absent",
+    "crates/elb/src/": "absent"
+  },
+  "endpoint": "http://localhost:4578",
   "counts": {
     "working": 22,
     "needs_params": 0,
@@ -23,7 +28,7 @@
     {
       "operation": "AttachLoadBalancerToSubnets",
       "status": "500_error",
-      "message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i"
+      "message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)"
     },
     {
       "operation": "ConfigureHealthCheck",
@@ -53,7 +58,7 @@
     {
       "operation": "CreateLoadBalancerPolicy",
       "status": "500_error",
-      "message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i"
+      "message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)"
     },
     {
       "operation": "DeleteLoadBalancer",
@@ -73,7 +78,7 @@
     {
       "operation": "DeregisterInstancesFromLoadBalancer",
       "status": "500_error",
-      "message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i"
+      "message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)"
     },
     {
       "operation": "DescribeAccountLimits",
@@ -88,7 +93,7 @@
     {
       "operation": "DescribeLoadBalancerAttributes",
       "status": "500_error",
-      "message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i"
+      "message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)"
     },
     {
       "operation": "DescribeLoadBalancerPolicies",
@@ -113,7 +118,7 @@
     {
       "operation": "DetachLoadBalancerFromSubnets",
       "status": "500_error",
-      "message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i"
+      "message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)"
     },
     {
       "operation": "DisableAvailabilityZonesForLoadBalancer",
@@ -128,12 +133,12 @@
     {
       "operation": "ModifyLoadBalancerAttributes",
       "status": "500_error",
-      "message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i"
+      "message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)"
     },
     {
       "operation": "RegisterInstancesWithLoadBalancer",
       "status": "500_error",
-      "message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i"
+      "message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)"
     },
     {
       "operation": "RemoveTags",
@@ -155,10 +160,5 @@
       "status": "working",
       "message": "OK"
     }
-  ],
-  "impl_fingerprint": {
-    "rotocore/src/services/elb.rs": "e538bd01b7fa217c6e00aedbc7d7fbadf43380f2e203287d729faa97e8839e4e",
-    "rotocore/src/services/elb/": "absent",
-    "crates/elb/src/": "absent"
-  }
+  ]
 }
