@@ -73,6 +73,12 @@ under *Changelog discipline*.
   fixed-in-this-branch, the rest are the open fidelity backlog).
 ### Fixed
 
+- **CloudFormation: `AWS::S3::Bucket` deploys outside us-east-1.** The
+  stack mirror created buckets with an empty `PUT`, which the S3 bucket
+  validation added in #446 rejects with `IllegalLocationConstraintException`
+  in any other region, so the stack rolled back with "s3 mirror failed".
+  The mirror now sends a `CreateBucketConfiguration` with the stack's
+  region as `LocationConstraint` (#550).
 - **S3 `HeadBucket` returns `x-amz-bucket-region` again.** The 2.0 handler
   answered a bare 200, so SDK region discovery (the .NET and Java
   `BucketRegionDetector`, boto3's `BucketRegion`) got no region for an
