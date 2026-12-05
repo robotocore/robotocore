@@ -1200,7 +1200,10 @@ fn new_distribution(account: u64, config: El) -> Result<Distribution, Response> 
     }
 
     let id = random_upper(13);
-    let arn = format!("arn:aws:cloudfront:{account}:distribution/{id}");
+    // The fork (and real AWS) mint REGION-LESS CloudFront ARNs
+    // (moto responses.py compose arn:aws:cloudfront::<acct>:...) — the
+    // twin carried a bogus region segment (census F0).
+    let arn = format!("arn:aws:cloudfront::{account}:distribution/{id}");
     let domain_name = format!("{}.cloudfront.net", random_domain(13));
     Ok(Distribution {
         id,
@@ -1446,10 +1449,11 @@ fn render_dist_meta(dist: &Distribution) -> String {
 
 /// Text or the moto-style `None` fallback for policy-id fields.
 fn policy_id_text(behavior: &El, name: &str) -> String {
-    match behavior.text_of(name) {
-        Some("") | None => "None".to_string(),
-        Some(v) => v.to_string(),
-    }
+    // The fork's model defaults `config.get("CachePolicyId", "")`
+    // (cloudfront/models.py:114/125) and its echo carries the empty
+    // string — the round-1 census's flattened serial measured ""
+    // (the twin's literal "None" rode a stale hold-over).
+    behavior.text_of(name).unwrap_or("").to_string()
 }
 
 fn lower_yes_no(v: &str) -> &'static str {
@@ -1466,14 +1470,22 @@ fn render_dist_config(dist: &Distribution) -> String {
 
     out += &el("CallerReference", &dist.caller_reference);
 
-    // Aliases
-    let mut alias_items = String::new();
-    for alias in &dist.aliases {
-        alias_items += &wrap("CNAME", alias);
-    }
+    // Aliases: the fork ALWAYS echoes the wrapper and injects
+    // {"Quantity": 0} when the caller passed none (models.py:202-205),
+    // but the Items member rides ONLY with aliases (the census F0
+    // serial: twin [] VS moto absent).
     out += &wrap(
         "Aliases",
-        el("Quantity", dist.aliases.len().to_string()) + &wrap("Items", &alias_items),
+        el("Quantity", dist.aliases.len().to_string())
+            + &(if dist.aliases.is_empty() {
+                String::new()
+            } else {
+                let mut alias_items = String::new();
+                for alias in &dist.aliases {
+                    alias_items += &wrap("CNAME", alias);
+                }
+                wrap("Items", &alias_items)
+            }),
     );
 
     out += &el("DefaultRootObject", config.text_or("DefaultRootObject", ""));
@@ -1820,24 +1832,26 @@ fn render_behavior(behavior: &El, default_cache_behavior: bool) -> String {
     );
     if default_cache_behavior {
         out += &el("CachePolicyId", policy_id_text(behavior, "CachePolicyId"));
-        out += &el(
-            "OriginRequestPolicyId",
-            policy_id_text(behavior, "OriginRequestPolicyId"),
-        );
-        out += &el(
-            "ResponseHeadersPolicyId",
-            policy_id_text(behavior, "ResponseHeadersPolicyId"),
-        );
+        // The fork omits these two members when unset (the census F0
+        // serial; only CachePolicyId rides the model's "" default).
+        let origin = policy_id_text(behavior, "OriginRequestPolicyId");
+        if !origin.is_empty() {
+            out += &el("OriginRequestPolicyId", origin);
+        }
+        let headers = policy_id_text(behavior, "ResponseHeadersPolicyId");
+        if !headers.is_empty() {
+            out += &el("ResponseHeadersPolicyId", headers);
+        }
     } else {
         out += &el("CachePolicyId", behavior.text_or("CachePolicyId", ""));
-        out += &el(
-            "OriginRequestPolicyId",
-            behavior.text_or("OriginRequestPolicyId", ""),
-        );
-        out += &el(
-            "ResponseHeadersPolicyId",
-            behavior.text_or("ResponseHeadersPolicyId", ""),
-        );
+        let origin = behavior.text_or("OriginRequestPolicyId", "");
+        if !origin.is_empty() {
+            out += &el("OriginRequestPolicyId", origin);
+        }
+        let headers = behavior.text_or("ResponseHeadersPolicyId", "");
+        if !headers.is_empty() {
+            out += &el("ResponseHeadersPolicyId", headers);
+        }
     }
 
     out += &render_forwarded_values(behavior);
@@ -1866,19 +1880,24 @@ fn render_forwarded_values(behavior: &El) -> String {
     for name in &whitelisted {
         white_items += &wrap("Name", name.as_str());
     }
-    forwarded_out += &wrap(
-        "Cookies",
-        el(
-            "Forward",
-            cookies.and_then(|c| c.text_of("Forward")).unwrap_or("none"),
-        ) + &wrap(
-            "WhitelistedNames",
-            el("Quantity", whitelisted.len().to_string()) + &wrap("Items", &white_items),
-        ),
+    let cookies_out = el(
+        "Forward",
+        cookies.and_then(|c| c.text_of("Forward")).unwrap_or("none"),
     );
-    forwarded_out += "<Headers><Quantity>0</Quantity><Items></Items></Headers>";
-    forwarded_out +=
-        "<QueryStringCacheKeys><Quantity>0</Quantity><Items></Items></QueryStringCacheKeys>";
+    let cookies_out = if whitelisted.is_empty() {
+        cookies_out
+    } else {
+        cookies_out
+            + &wrap(
+                "WhitelistedNames",
+                el("Quantity", whitelisted.len().to_string()) + &wrap("Items", &white_items),
+            )
+    };
+    forwarded_out += &wrap("Cookies", cookies_out);
+    // The fork's echo omits Headers / QueryStringCacheKeys / the
+    // WhitelistedNames wrapper when the caller didn't pass one (census
+    // F0's flattened serial — moto's echo only carries supplied
+    // members).
     wrap("ForwardedValues", &forwarded_out)
 }
 
@@ -3981,7 +4000,7 @@ fn h_create_streaming(account: u64, backend: &mut Backend, req: &Request) -> Res
     let id = random_upper(13);
     let dist = StreamingDistribution {
         id: id.clone(),
-        arn: format!("arn:aws:cloudfront:{account}:streaming-distribution/{id}"),
+        arn: format!("arn:aws:cloudfront::{account}:streaming-distribution/{id}"),
         status: "InProgress".to_string(),
         last_modified_time: now_millis_iso(),
         domain_name: format!("{}.cloudfront.net", random_domain(13)),

@@ -1,10 +1,10 @@
 {
   "service": "cloudwatch",
-  "generated_at": "2026-11-06T20:22:03.990288+00:00",
+  "generated_at": "2026-12-04T09:37:41.118437+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/cloudwatch.rs": "absent",
     "rotocore/src/services/cloudwatch/": "absent",
-    "crates/cloudwatch/src/": "ac1a39135a859ff453c9c4253b130c9cda81655eccfa99c180a4f1b6041a282e"
+    "crates/cloudwatch/src/": "eafb86c6e30ba477d9339e500d6944af18578ed86a977569ab6ca616d357c891"
   },
   "endpoint": "http://localhost:4566",
   "counts": {
@@ -33,7 +33,7 @@
     {
       "operation": "DeleteDashboards",
       "status": "working",
-      "message": "likely implemented (ResourceNotFound: Dashboard probe-test-value does not exist)"
+      "message": "likely implemented (ResourceNotFound: The specified dashboard does not exist. [probe-test-value])"
     },
     {
       "operation": "DeleteInsightRules",
@@ -103,7 +103,7 @@
     {
       "operation": "GetDashboard",
       "status": "working",
-      "message": "likely implemented (ResourceNotFound: Dashboard probe-test-value does not exist)"
+      "message": "likely implemented (ResourceNotFound: Dashboard does not exist)"
     },
     {
       "operation": "GetInsightRuleReport",
@@ -178,7 +178,7 @@
     {
       "operation": "PutDashboard",
       "status": "working",
-      "message": "implemented (InvalidParameterValue)"
+      "message": "likely implemented (InvalidParameterInput: Body is invalid JSON)"
     },
     {
       "operation": "PutInsightRule",
@@ -208,7 +208,7 @@
     {
       "operation": "SetAlarmState",
       "status": "working",
-      "message": "OK"
+      "message": "likely implemented (InvalidFormat: Unknown)"
     },
     {
       "operation": "StartMetricStreams",

@@ -1,10 +1,10 @@
 {
   "service": "ecs",
-  "generated_at": "2026-11-06T03:17:47.222357+00:00",
+  "generated_at": "2026-12-04T11:50:34.348858+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/ecs.rs": "absent",
     "rotocore/src/services/ecs/": "absent",
-    "crates/ecs/src/": "0332502f445de90af6b20d4e3c6c97b7615b95d0daea09a32813d15dca1c292f"
+    "crates/ecs/src/": "1d8fce997ca8a14c6cb40f317cc39b45f732dd9f91821acacdf38bb7d2641ffa"
   },
   "endpoint": "http://localhost:4566",
   "counts": {
@@ -33,7 +33,7 @@
     {
       "operation": "CreateService",
       "status": "working",
-      "message": "likely implemented (ClusterNotFoundException: Cluster default not found.)"
+      "message": "likely implemented (ClusterNotFoundException: Cluster not found.)"
     },
     {
       "operation": "CreateTaskSet",
@@ -313,7 +313,7 @@
     {
       "operation": "UpdateService",
       "status": "working",
-      "message": "implemented (ServiceNotFoundException)"
+      "message": "likely implemented (ClusterNotFoundException: Cluster not found.)"
     },
     {
       "operation": "UpdateServicePrimaryTaskSet",
