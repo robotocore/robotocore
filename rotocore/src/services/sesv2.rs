@@ -453,20 +453,40 @@ pub fn handle(req: &Request, body: &Value, op: &str) -> Response {
                 // the fork's get_email_identity render (live-pinned:
                 // FeedbackForwardingStatus false, VerifiedForSendingStatus
                 // false, the NOT_STARTED dkim set, VerificationStatus
-                // "SUCCESS" — and no Tags member)
-                Some(i) => ok_json(json!({
-                    "IdentityType": if name.contains('@') { "EMAIL_ADDRESS" } else { "DOMAIN" },
-                    "FeedbackForwardingStatus": false,
-                    "VerifiedForSendingStatus": false,
-                    "DkimAttributes": {
-                        "SigningEnabled": false,
-                        "Status": "NOT_STARTED",
-                        "SigningAttributesOrigin": "AWS_SES",
-                        "NextSigningKeyLength": "RSA_1024_BIT",
-                    },
-                    "Policies": i["Policies"].clone(),
-                    "VerificationStatus": "SUCCESS",
-                })),
+                // "SUCCESS"). The Tags member rides IFF the identity
+                // carries tags at create time (live-pinned: a tagged
+                // create answers get with the tag list; an untagged one
+                // carries no Tags member).
+                Some(i) => ok_json(if i["Tags"].as_array().map(|a| !a.is_empty()).unwrap_or(false) {
+                    json!({
+                        "IdentityType": if name.contains('@') { "EMAIL_ADDRESS" } else { "DOMAIN" },
+                        "FeedbackForwardingStatus": false,
+                        "VerifiedForSendingStatus": false,
+                        "DkimAttributes": {
+                            "SigningEnabled": false,
+                            "Status": "NOT_STARTED",
+                            "SigningAttributesOrigin": "AWS_SES",
+                            "NextSigningKeyLength": "RSA_1024_BIT",
+                        },
+                        "Policies": i["Policies"].clone(),
+                        "VerificationStatus": "SUCCESS",
+                        "Tags": i["Tags"].clone(),
+                    })
+                } else {
+                    json!({
+                        "IdentityType": if name.contains('@') { "EMAIL_ADDRESS" } else { "DOMAIN" },
+                        "FeedbackForwardingStatus": false,
+                        "VerifiedForSendingStatus": false,
+                        "DkimAttributes": {
+                            "SigningEnabled": false,
+                            "Status": "NOT_STARTED",
+                            "SigningAttributesOrigin": "AWS_SES",
+                            "NextSigningKeyLength": "RSA_1024_BIT",
+                        },
+                        "Policies": i["Policies"].clone(),
+                        "VerificationStatus": "SUCCESS",
+                    })
+                }),
                 None => not_found(format!("Email identity {name} not found")),
             }
         }
