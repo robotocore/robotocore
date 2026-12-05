@@ -1,12 +1,12 @@
 {
   "service": "s3",
-  "generated_at": "2026-12-05T00:43:09.937357+00:00",
+  "generated_at": "2026-12-05T01:27:31.115326+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/s3.rs": "absent",
     "rotocore/src/services/s3/": "absent",
-    "crates/s3/src/": "2cddb43bbf8da8bff680ce7485a766f302f3acdba2fc7d12522c8608e59f57bf"
+    "crates/s3/src/": "f14de44104375d3f74caae7145a3641c16f77927fd28162bc6d304b2d397af5f"
   },
-  "endpoint": "http://localhost:4566",
+  "endpoint": "http://localhost:4578",
   "counts": {
     "working": 110,
     "needs_params": 0,
@@ -488,7 +488,7 @@
     {
       "operation": "PutObject",
       "status": "working",
-      "message": "likely implemented (NoSuchKey: The specified key does not exist)"
+      "message": "likely implemented (NoSuchKey: The specified key does not exist.)"
     },
     {
       "operation": "PutObjectAcl",
@@ -498,7 +498,7 @@
     {
       "operation": "PutObjectLegalHold",
       "status": "working",
-      "message": "likely implemented (NoSuchKey: The specified key does not exist)"
+      "message": "likely implemented (NoSuchKey: The specified key does not exist.)"
     },
     {
       "operation": "PutObjectLockConfiguration",
@@ -508,7 +508,7 @@
     {
       "operation": "PutObjectRetention",
       "status": "working",
-      "message": "likely implemented (NoSuchKey: The specified key does not exist)"
+      "message": "likely implemented (NoSuchKey: The specified key does not exist.)"
     },
     {
       "operation": "PutObjectTagging",
@@ -528,12 +528,12 @@
     {
       "operation": "RestoreObject",
       "status": "working",
-      "message": "likely implemented (NoSuchKey: The specified key does not exist)"
+      "message": "likely implemented (NoSuchKey: The specified key does not exist.)"
     },
     {
       "operation": "SelectObjectContent",
       "status": "working",
-      "message": "likely implemented (NoSuchKey: The specified key does not exist)"
+      "message": "likely implemented (NoSuchKey: The specified key does not exist.)"
     },
     {
       "operation": "UpdateBucketMetadataInventoryTableConfiguration",
@@ -548,7 +548,7 @@
     {
       "operation": "UpdateObjectEncryption",
       "status": "working",
-      "message": "likely implemented (NoSuchKey: The specified key does not exist)"
+      "message": "likely implemented (NoSuchKey: The specified key does not exist.)"
     },
     {
       "operation": "UploadPart",

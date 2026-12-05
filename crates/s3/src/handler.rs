@@ -1705,7 +1705,7 @@ impl S3Handler {
                 Err(AwsResponse::error(
                     404,
                     "NoSuchKey",
-                    "The specified key does not exist",
+                    "The specified key does not exist.",
                 ))
             };
         };
@@ -1759,14 +1759,14 @@ impl S3Handler {
                             None => Err(AwsResponse::error(
                                 404,
                                 "NoSuchKey",
-                                "The specified key does not exist",
+                                "The specified key does not exist.",
                             )),
                         };
                     }
                     return Err(AwsResponse::error(
                         404,
                         "NoSuchKey",
-                        "The specified key does not exist",
+                        "The specified key does not exist.",
                     ));
                 }
                 Ok(0)
@@ -2130,7 +2130,7 @@ impl S3Handler {
                 .flatten();
             match current {
                 None => {
-                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist")
+                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.")
                 }
                 Some(prev) => {
                     if v.trim_matches('"') != prev.etag {
@@ -3135,7 +3135,7 @@ impl S3Handler {
                                 return AwsResponse::error(
                                     404,
                                     "NoSuchKey",
-                                    "The specified key does not exist",
+                                    "The specified key does not exist.",
                                 );
                             }
                             entry.versions.first().cloned()
@@ -3169,7 +3169,7 @@ impl S3Handler {
                     return AwsResponse::error(
                         404,
                         "NoSuchKey",
-                        "The specified key does not exist",
+                        "The specified key does not exist.",
                     );
                 }
             }
@@ -3639,7 +3639,7 @@ impl S3Handler {
             let entry = match objects.get(&key) {
                 Some(e) => e,
                 None => {
-                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist")
+                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.")
                 }
             };
             let found = match req.query_params.get("versionId") {
@@ -3663,7 +3663,7 @@ impl S3Handler {
                         return AwsResponse::error(
                             404,
                             "NoSuchKey",
-                            "The specified key does not exist",
+                            "The specified key does not exist.",
                         );
                     }
                 }
@@ -3682,7 +3682,7 @@ impl S3Handler {
                         let mut resp = AwsResponse::error(
                             404,
                             "NoSuchKey",
-                            "The specified key does not exist",
+                            "The specified key does not exist.",
                         );
                         resp.headers
                             .push(("x-amz-delete-marker".to_string(), "true".to_string()));
@@ -4034,7 +4034,7 @@ impl S3Handler {
                 .flatten();
             match current {
                 None => {
-                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist")
+                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.")
                 }
                 Some(prev) => {
                     if v.trim_matches('"') != prev.etag {
@@ -5254,13 +5254,13 @@ impl S3Handler {
                             return AwsResponse::error(
                                 404,
                                 "NoSuchKey",
-                                "The specified key does not exist",
+                                "The specified key does not exist.",
                             )
                         }
                     }
                 }
                 None => {
-                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist")
+                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.")
                 }
             }
         };
@@ -5690,7 +5690,7 @@ impl S3Handler {
             match objects.get(&key).and_then(|e| e.versions.first()) {
                 Some(v) => v.storage_class.clone(),
                 None => {
-                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist")
+                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.")
                 }
             }
         };
@@ -5778,7 +5778,7 @@ impl S3Handler {
             // moto _get_key raises MissingKey (NoSuchKey) when versionId
             // is ABSENT — for both a missing key and a marked key.
             None => {
-                return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist")
+                return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.")
             }
         };
         // moto's attrs flow reuses _get_key's precondition machinery
@@ -6226,7 +6226,7 @@ impl S3Handler {
         let body = String::from_utf8_lossy(&req.body).to_string();
         let status = xml_text(&body, "Status").unwrap_or_else(|| "OFF".to_string());
         if !Self::entry_exists(&bucket, &key) {
-            return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist");
+            return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.");
         }
         let bucket_ref = &bucket;
         let key_ref = key.clone();
@@ -6270,7 +6270,7 @@ impl S3Handler {
         let mode = xml_text(&body, "Mode").unwrap_or_default();
         let until = xml_text(&body, "RetainUntilDate").unwrap_or_default();
         if !Self::entry_exists(&bucket, &key) {
-            return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist");
+            return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.");
         }
         if !*bucket.object_lock_enabled.read() {
             return AwsResponse::error(
@@ -6760,7 +6760,7 @@ impl S3Handler {
         };
         let (_b, key) = Self::bucket_and_key(req);
         if !Self::entry_exists(&bucket, &key) {
-            return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist");
+            return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.");
         }
         AwsResponse::no_content(200)
     }
@@ -6942,7 +6942,7 @@ impl S3Handler {
             }) {
                 Some(v) => v,
                 None => {
-                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist")
+                    return AwsResponse::error(404, "NoSuchKey", "The specified key does not exist.")
                 }
             };
             match Self::run_sql_select(
