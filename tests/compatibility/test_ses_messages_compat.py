@@ -181,9 +181,7 @@ class TestSESSentMessages:
         finally:
             ses.delete_template(TemplateName=template)
 
-    def test_send_bulk_templated_email_records_per_destination(
-        self, ses, ses_messages, sender
-    ):
+    def test_send_bulk_templated_email_records_per_destination(self, ses, ses_messages, sender):
         template = f"inspection-{uuid.uuid4().hex[:8]}"
         template_data = '{"name": "Everyone"}'
         ses.create_template(
