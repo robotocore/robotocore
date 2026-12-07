@@ -143,9 +143,7 @@ class TestIAMPolicyOperations:
         iam.create_group(GroupName=group)
         with pytest.raises(ClientError) as egroup:
             iam.create_group(GroupName=group)
-        assert (
-            egroup.value.response["Error"]["Message"] == f"Group {group} already exists"
-        )
+        assert egroup.value.response["Error"]["Message"] == f"Group {group} already exists"
         iam.delete_group(GroupName=group)
 
         pol_name = f"dup-policy-{uuid.uuid4().hex[:8]}"
