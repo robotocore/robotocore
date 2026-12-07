@@ -1,7 +1,12 @@
 {
   "service": "glacier",
-  "generated_at": "2026-11-01T17:08:06.113313+00:00",
-  "endpoint": "http://localhost:4566",
+  "generated_at": "2026-12-05T04:06:00.336224+00:00",
+  "impl_fingerprint": {
+    "rotocore/src/services/glacier.rs": "c4b211d9f1454aac339a412a95d29626b36ec3e0a96bed915362ad00f4b4c7bf",
+    "rotocore/src/services/glacier/": "absent",
+    "crates/glacier/src/": "absent"
+  },
+  "endpoint": "http://localhost:4577",
   "counts": {
     "working": 33,
     "needs_params": 0,
@@ -175,10 +180,5 @@
       "status": "working",
       "message": "likely implemented (VaultNotFound: Vault not found)"
     }
-  ],
-  "impl_fingerprint": {
-    "rotocore/src/services/glacier.rs": "21a79dae4b98e7a4ae26cdc01d86f1c0bd974ab89362b236eba8c46503bae1f7",
-    "rotocore/src/services/glacier/": "absent",
-    "crates/glacier/src/": "absent"
-  }
+  ]
 }

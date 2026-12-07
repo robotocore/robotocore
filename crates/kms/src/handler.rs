@@ -5,6 +5,7 @@
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine as _;
 use hmac::{Hmac, Mac};
+use hmac::KeyInit;
 use once_cell::sync::Lazy;
 use parking_lot::RwLock;
 use serde_json::{json, Map, Value};
@@ -2046,27 +2047,27 @@ fn sign_raw(key: &Key, algo: &str, message: &[u8]) -> Result<Vec<u8>, AwsRespons
         };
         let sig = match algo {
             "RSASSA_PKCS1_V1_5_SHA_256" => {
-                rsa::pkcs1v15::SigningKey::<Sha256>::new(priv_key.clone())
+                rsa::pkcs1v15::SigningKey::<rsa::sha2::Sha256>::new(priv_key.clone())
                     .sign(message)
                     .to_bytes()
             }
             "RSASSA_PKCS1_V1_5_SHA_384" => {
-                rsa::pkcs1v15::SigningKey::<Sha384>::new(priv_key.clone())
+                rsa::pkcs1v15::SigningKey::<rsa::sha2::Sha384>::new(priv_key.clone())
                     .sign(message)
                     .to_bytes()
             }
             "RSASSA_PKCS1_V1_5_SHA_512" => {
-                rsa::pkcs1v15::SigningKey::<Sha512>::new(priv_key.clone())
+                rsa::pkcs1v15::SigningKey::<rsa::sha2::Sha512>::new(priv_key.clone())
                     .sign(message)
                     .to_bytes()
             }
-            "RSASSA_PSS_SHA_256" => rsa::pss::SigningKey::<Sha256>::new(priv_key.clone())
+            "RSASSA_PSS_SHA_256" => rsa::pss::SigningKey::<rsa::sha2::Sha256>::new(priv_key.clone())
                 .sign(message)
                 .to_bytes(),
-            "RSASSA_PSS_SHA_384" => rsa::pss::SigningKey::<Sha384>::new(priv_key.clone())
+            "RSASSA_PSS_SHA_384" => rsa::pss::SigningKey::<rsa::sha2::Sha384>::new(priv_key.clone())
                 .sign(message)
                 .to_bytes(),
-            "RSASSA_PSS_SHA_512" => rsa::pss::SigningKey::<Sha512>::new(priv_key.clone())
+            "RSASSA_PSS_SHA_512" => rsa::pss::SigningKey::<rsa::sha2::Sha512>::new(priv_key.clone())
                 .sign(message)
                 .to_bytes(),
             // Validated against `key.algorithms()` above.
@@ -2137,25 +2138,25 @@ fn verify_raw(
             }};
         }
         let valid = match algo {
-            "RSASSA_PKCS1_V1_5_SHA_256" => verify_pkcs1!(Sha256),
-            "RSASSA_PKCS1_V1_5_SHA_384" => verify_pkcs1!(Sha384),
-            "RSASSA_PKCS1_V1_5_SHA_512" => verify_pkcs1!(Sha512),
+            "RSASSA_PKCS1_V1_5_SHA_256" => verify_pkcs1!(rsa::sha2::Sha256),
+            "RSASSA_PKCS1_V1_5_SHA_384" => verify_pkcs1!(rsa::sha2::Sha384),
+            "RSASSA_PKCS1_V1_5_SHA_512" => verify_pkcs1!(rsa::sha2::Sha512),
             "RSASSA_PSS_SHA_256" => {
-                let vk = rsa::pss::VerifyingKey::<Sha256>::new(public.clone());
+                let vk = rsa::pss::VerifyingKey::<rsa::sha2::Sha256>::new(public.clone());
                 match rsa::pss::Signature::try_from(signature) {
                     Ok(sig) => vk.verify(message, &sig).is_ok(),
                     Err(_) => false,
                 }
             }
             "RSASSA_PSS_SHA_384" => {
-                let vk = rsa::pss::VerifyingKey::<Sha384>::new(public.clone());
+                let vk = rsa::pss::VerifyingKey::<rsa::sha2::Sha384>::new(public.clone());
                 match rsa::pss::Signature::try_from(signature) {
                     Ok(sig) => vk.verify(message, &sig).is_ok(),
                     Err(_) => false,
                 }
             }
             "RSASSA_PSS_SHA_512" => {
-                let vk = rsa::pss::VerifyingKey::<Sha512>::new(public.clone());
+                let vk = rsa::pss::VerifyingKey::<rsa::sha2::Sha512>::new(public.clone());
                 match rsa::pss::Signature::try_from(signature) {
                     Ok(sig) => vk.verify(message, &sig).is_ok(),
                     Err(_) => false,

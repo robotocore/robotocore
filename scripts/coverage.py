@@ -278,7 +278,10 @@ def gate() -> int:
         return 0
     stored = json.loads(budget_p.read_text())
     regressions = [
-        (s, f"{stored[s] / 100:.1%} → {cur.get(s, 0) / 100:.1%}")
+        # the stored values are basis points (covered/total*10000); format
+        # them as ratios with /10000 — the old /100 ran Python's .1% on top
+        # of the /100 rescale and printed basis points as ≥9400%
+        (s, f"{stored[s] / 10000:.1%} → {cur.get(s, 0) / 10000:.1%}")
         for s in sorted(set(stored) | set(cur))
         if cur.get(s, 0) < stored.get(s, 0)
     ]

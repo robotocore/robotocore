@@ -1,0 +1,189 @@
+{
+  "service": "panorama",
+  "generated_at": "2026-12-05T03:34:01.327287+00:00",
+  "impl_fingerprint": {
+    "rotocore/src/services/panorama.rs": "absent",
+    "rotocore/src/services/panorama/": "3f573f1b4866fffe2e29cc562d2948ea79f732a71443399b0df50f8e988e16d3",
+    "crates/panorama/src/": "absent"
+  },
+  "endpoint": "http://localhost:4578",
+  "counts": {
+    "working": 32,
+    "needs_params": 0,
+    "not_implemented": 0,
+    "500_error": 2,
+    "timeout": 0
+  },
+  "operations": [
+    {
+      "operation": "CreateApplicationInstance",
+      "status": "working",
+      "message": "implemented (ValidationException)"
+    },
+    {
+      "operation": "CreateJobForDevices",
+      "status": "working",
+      "message": "implemented (ValidationException)"
+    },
+    {
+      "operation": "CreateNodeFromTemplateJob",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "CreatePackage",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "CreatePackageImportJob",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "DeleteDevice",
+      "status": "500_error",
+      "message": "server crash (500: <!doctype html>\n<html lang=en>\n<title>500 Internal Server Er)"
+    },
+    {
+      "operation": "DeletePackage",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "DeregisterPackageVersion",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "DescribeApplicationInstance",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "DescribeApplicationInstanceDetails",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "DescribeDevice",
+      "status": "working",
+      "message": "implemented (ValidationException)"
+    },
+    {
+      "operation": "DescribeDeviceJob",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "DescribeNode",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "DescribeNodeFromTemplateJob",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "DescribePackage",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "DescribePackageImportJob",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "DescribePackageVersion",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "ListApplicationInstanceDependencies",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "ListApplicationInstanceNodeInstances",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "ListApplicationInstances",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "ListDevices",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "ListDevicesJobs",
+      "status": "working",
+      "message": "likely implemented (InvalidToken: Invalid Token: Invalid token)"
+    },
+    {
+      "operation": "ListNodeFromTemplateJobs",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "ListNodes",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "ListPackageImportJobs",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "ListPackages",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "ListTagsForResource",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "ProvisionDevice",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "RegisterPackageVersion",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "RemoveApplicationInstance",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "SignalApplicationInstanceNodeInstances",
+      "status": "working",
+      "message": "implemented (ResourceNotFoundException)"
+    },
+    {
+      "operation": "TagResource",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "UntagResource",
+      "status": "working",
+      "message": "OK"
+    },
+    {
+      "operation": "UpdateDeviceMetadata",
+      "status": "500_error",
+      "message": "server crash (500: <!doctype html>\n<html lang=en>\n<title>500 Internal Server Er)"
+    }
+  ]
+}

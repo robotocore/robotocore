@@ -2914,7 +2914,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "implemented (NotFoundException)",
+    "probe_message": "OK",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -17874,7 +17874,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (ResourceNotFound: Dashboard probe-test-value does not exist)",
+    "probe_message": "likely implemented (ResourceNotFound: The specified dashboard does not exist. [probe-test-value])",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -18028,7 +18028,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (ResourceNotFound: Dashboard probe-test-value does not exist)",
+    "probe_message": "likely implemented (ResourceNotFound: Dashboard does not exist)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -18193,7 +18193,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "implemented (InvalidParameterValue)",
+    "probe_message": "likely implemented (InvalidParameterInput: Body is invalid JSON)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -18259,7 +18259,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "likely implemented (InvalidFormat: Unknown)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -21193,7 +21193,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotAuthorizedException: probe-token-1760)",
+    "probe_message": "likely implemented (NotAuthorizedException: probe-token-3695)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -21204,7 +21204,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotAuthorizedException: probe-token-1760)",
+    "probe_message": "likely implemented (NotAuthorizedException: probe-token-3695)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -21391,7 +21391,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotAuthorizedException: probe-token-1760)",
+    "probe_message": "likely implemented (NotAuthorizedException: probe-token-3695)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -21462,7 +21462,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotAuthorizedException: probe-token-1760)",
+    "probe_message": "likely implemented (NotAuthorizedException: probe-token-3695)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -21583,7 +21583,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotAuthorizedException: probe-token-1760)",
+    "probe_message": "likely implemented (NotAuthorizedException: probe-token-3695)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -21616,7 +21616,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotAuthorizedException: probe-token-1760)",
+    "probe_message": "likely implemented (NotAuthorizedException: probe-token-3695)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -21759,7 +21759,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotAuthorizedException: probe-token-1760)",
+    "probe_message": "likely implemented (NotAuthorizedException: probe-token-3695)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -21891,7 +21891,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotAuthorizedException: probe-token-1760)",
+    "probe_message": "likely implemented (NotAuthorizedException: probe-token-3695)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -21968,7 +21968,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotAuthorizedException: probe-token-1760)",
+    "probe_message": "likely implemented (NotAuthorizedException: probe-token-3695)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -22023,7 +22023,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotAuthorizedException: probe-token-1760)",
+    "probe_message": "likely implemented (NotAuthorizedException: probe-token-3695)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -22078,7 +22078,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotAuthorizedException: probe-token-1760)",
+    "probe_message": "likely implemented (NotAuthorizedException: probe-token-3695)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -29080,7 +29080,7 @@
     "probe_status": "working",
     "screens": {
      "probe": true,
-     "unit": false
+     "unit": true
     }
    },
    "DescribeRecipe": {
@@ -29113,7 +29113,7 @@
     "probe_status": "working",
     "screens": {
      "probe": true,
-     "unit": false
+     "unit": true
     }
    },
    "ListDatasets": {
@@ -29162,7 +29162,7 @@
     "probe_status": "working",
     "screens": {
      "probe": true,
-     "unit": false
+     "unit": true
     }
    },
    "ListRecipeVersions": {
@@ -29195,7 +29195,7 @@
     "probe_status": "working",
     "screens": {
      "probe": true,
-     "unit": false
+     "unit": true
     }
    },
    "ListSchedules": {
@@ -29206,7 +29206,7 @@
     "probe_status": "working",
     "screens": {
      "probe": true,
-     "unit": false
+     "unit": true
     }
    },
    "ListTagsForResource": {
@@ -34005,7 +34005,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ValidationException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -34386,7 +34386,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (InvalidVpcEndpointServiceId.NotFound: The VpcEndpointService Id 'vpce-svc-e8c3d65b' does not exist)",
+    "probe_message": "likely implemented (InvalidVpcEndpointServiceId.NotFound: The VpcEndpointService Id 'vpce-svc-b4ebd303' does not exist)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -35354,7 +35354,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (InvalidKeyPair.Duplicate: The key pair 'probe-test-value' already exists)",
+    "probe_message": "OK",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -35365,7 +35365,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (InvalidLaunchTemplateName.AlreadyExistsException: A launch template named 'probe-test-value' already exists.)",
+    "probe_message": "OK",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -37114,7 +37114,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "likely implemented (ResourceNotFound: The id '10.0.0.0/16' does not exist)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -43308,7 +43308,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (ClusterNotFoundException: Cluster default not found.)",
+    "probe_message": "likely implemented (ClusterNotFoundException: Cluster not found.)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -43924,7 +43924,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "implemented (ServiceNotFoundException)",
+    "probe_message": "likely implemented (ClusterNotFoundException: Cluster not found.)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -46379,7 +46379,7 @@
     "absence": null,
     "bucket": "absent_crash_faithful",
     "conformance": null,
-    "probe_message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i",
+    "probe_message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)",
     "probe_status": "500_error",
     "screens": {
      "probe": true,
@@ -46445,7 +46445,7 @@
     "absence": null,
     "bucket": "absent_crash_faithful",
     "conformance": null,
-    "probe_message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i",
+    "probe_message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)",
     "probe_status": "500_error",
     "screens": {
      "probe": true,
@@ -46489,7 +46489,7 @@
     "absence": null,
     "bucket": "absent_crash_faithful",
     "conformance": null,
-    "probe_message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i",
+    "probe_message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)",
     "probe_status": "500_error",
     "screens": {
      "probe": true,
@@ -46522,7 +46522,7 @@
     "absence": null,
     "bucket": "absent_crash_faithful",
     "conformance": null,
-    "probe_message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i",
+    "probe_message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)",
     "probe_status": "500_error",
     "screens": {
      "probe": true,
@@ -46577,7 +46577,7 @@
     "absence": null,
     "bucket": "absent_crash_faithful",
     "conformance": null,
-    "probe_message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i",
+    "probe_message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)",
     "probe_status": "500_error",
     "screens": {
      "probe": true,
@@ -46610,7 +46610,7 @@
     "absence": null,
     "bucket": "absent_crash_faithful",
     "conformance": null,
-    "probe_message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i",
+    "probe_message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)",
     "probe_status": "500_error",
     "screens": {
      "probe": true,
@@ -46621,7 +46621,7 @@
     "absence": null,
     "bucket": "absent_crash_faithful",
     "conformance": null,
-    "probe_message": "exception: ResponseParserError: Unable to parse response (syntax error: line 1, column 0), i",
+    "probe_message": "unparsable response (Unable to parse response (syntax error: line 1, column 0), i)",
     "probe_status": "500_error",
     "screens": {
      "probe": true,
@@ -47914,7 +47914,7 @@
   "total": 60
  },
  "emrcontainers": {
-  "covered": 9,
+  "covered": 11,
   "ops": {
    "CancelJobRun": {
     "absence": null,
@@ -48112,10 +48112,10 @@
    },
    "ListJobRuns": {
     "absence": null,
-    "bucket": "absent_crash_faithful",
+    "bucket": "working",
     "conformance": null,
-    "probe_message": "server crash (500: <!doctype html>\n<html lang=en>\n<title>500 Internal Server Er)",
-    "probe_status": "500_error",
+    "probe_message": "likely implemented (InvalidToken: Invalid Token: Invalid token)",
+    "probe_status": "working",
     "screens": {
      "probe": true,
      "unit": true
@@ -48187,10 +48187,10 @@
    },
    "ListVirtualClusters": {
     "absence": null,
-    "bucket": "absent_crash_faithful",
+    "bucket": "working",
     "conformance": null,
-    "probe_message": "server crash (500: <!doctype html>\n<html lang=en>\n<title>500 Internal Server Er)",
-    "probe_status": "500_error",
+    "probe_message": "likely implemented (InvalidToken: Invalid Token: Invalid token)",
+    "probe_status": "working",
     "screens": {
      "probe": true,
      "unit": true
@@ -49046,7 +49046,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -49079,7 +49079,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -49134,7 +49134,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -49420,7 +49420,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -49431,7 +49431,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -49442,7 +49442,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -49486,7 +49486,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -49497,7 +49497,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_message": "implemented (ValidationException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -49519,7 +49519,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -56468,7 +56468,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (MalformedPolicyDocument)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -56479,7 +56479,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "implemented (NoSuchEntity)",
+    "probe_message": "implemented (MalformedPolicyDocument)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -56490,7 +56490,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (InvalidParameterValue)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -56611,7 +56611,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -56677,7 +56677,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -56688,7 +56688,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -56699,7 +56699,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -56721,7 +56721,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -56787,7 +56787,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57304,7 +57304,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57315,7 +57315,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57326,7 +57326,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57348,7 +57348,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "implemented (NoSuchEntity)",
+    "probe_message": "OK",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57359,7 +57359,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57502,7 +57502,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57524,7 +57524,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57535,7 +57535,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57579,7 +57579,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57623,7 +57623,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57634,7 +57634,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57645,7 +57645,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NoSuchEntity)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57689,7 +57689,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (InvalidParameterValue)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57711,7 +57711,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (InvalidParameterValue)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -57810,7 +57810,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "implemented (NoSuchEntity)",
+    "probe_message": "implemented (ValidationError)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -65075,7 +65075,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -65185,7 +65185,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -65196,7 +65196,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (NotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66038,7 +66038,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK (required-only fill)",
+    "probe_message": "implemented via required-only (ValidationException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66104,7 +66104,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66115,7 +66115,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66280,7 +66280,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66313,7 +66313,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66423,7 +66423,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (InvalidRequestContent: The request payload is not valid JSON.)",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66445,7 +66445,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66500,7 +66500,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66511,7 +66511,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66577,7 +66577,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66588,7 +66588,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66599,7 +66599,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66621,7 +66621,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66632,7 +66632,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66643,7 +66643,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66665,7 +66665,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66775,7 +66775,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66786,7 +66786,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66841,7 +66841,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "implemented (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -66852,7 +66852,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK (required-only fill)",
+    "probe_message": "implemented via required-only (ResourceNotFoundException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -79527,6 +79527,386 @@
    }
   },
   "total": 22
+ },
+ "panorama": {
+  "covered": 32,
+  "ops": {
+   "CreateApplicationInstance": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ValidationException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "CreateJobForDevices": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ValidationException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "CreateNodeFromTemplateJob": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "CreatePackage": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "CreatePackageImportJob": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DeleteDevice": {
+    "absence": null,
+    "bucket": "absent_crash_faithful",
+    "conformance": null,
+    "probe_message": "server crash (500: <!doctype html>\n<html lang=en>\n<title>500 Internal Server Er)",
+    "probe_status": "500_error",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DeletePackage": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DeregisterPackageVersion": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DescribeApplicationInstance": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DescribeApplicationInstanceDetails": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DescribeDevice": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ValidationException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DescribeDeviceJob": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DescribeNode": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DescribeNodeFromTemplateJob": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DescribePackage": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DescribePackageImportJob": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "DescribePackageVersion": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "ListApplicationInstanceDependencies": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "ListApplicationInstanceNodeInstances": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "ListApplicationInstances": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "ListDevices": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "ListDevicesJobs": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "likely implemented (InvalidToken: Invalid Token: Invalid token)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "ListNodeFromTemplateJobs": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "ListNodes": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "ListPackageImportJobs": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "ListPackages": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "ListTagsForResource": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "ProvisionDevice": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "RegisterPackageVersion": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "RemoveApplicationInstance": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "SignalApplicationInstanceNodeInstances": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "implemented (ResourceNotFoundException)",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "TagResource": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "UntagResource": {
+    "absence": null,
+    "bucket": "working",
+    "conformance": null,
+    "probe_message": "OK",
+    "probe_status": "working",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   },
+   "UpdateDeviceMetadata": {
+    "absence": null,
+    "bucket": "absent_crash_faithful",
+    "conformance": null,
+    "probe_message": "server crash (500: <!doctype html>\n<html lang=en>\n<title>500 Internal Server Er)",
+    "probe_status": "500_error",
+    "screens": {
+     "probe": true,
+     "unit": true
+    }
+   }
+  },
+  "total": 34
  },
  "personalize": {
   "covered": 71,
@@ -92344,7 +92724,7 @@
   "total": 68
  },
  "s3": {
-  "covered": 108,
+  "covered": 110,
   "ops": {
    "AbortMultipartUpload": {
     "absence": null,
@@ -93329,7 +93709,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (InvalidRequest: Versioning must be 'Enabled' on the source bucket)",
+    "probe_message": "likely implemented (InvalidRequest: Versioning must be 'Enabled' on the bucket to apply a replic)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -93384,7 +93764,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist)",
+    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist.)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -93392,16 +93772,11 @@
     }
    },
    "PutObjectAcl": {
-    "absence": {
-     "class": "legacy_gap",
-     "decided_in": "wave-11 ledger row (surface-absence manifest build)",
-     "evidence": "stale probe row: the twin arm serves the op \u2014 crates/s3/src/handler.rs:538 (`\"PutObjectAcl\" => self.put_object_acl(&req)`); fork handler moto/s3/responses.py:2111 put_object_acl; fresh-session verification answers 200 (verified 2026-10-24 and re-verified 2026-10-25), while the fleet-sweep probe still records an error envelope: after a PutObject probe on the same botocore session the request resolves through the empty-op catch-all at crates/s3/src/handler.rs:636 (400 NotImplemented, 'The operation  is not implemented') \u2014 a probe-client artifact, not twin absence",
-     "status": "not_implemented"
-    },
-    "bucket": "legacy_gap",
+    "absence": null,
+    "bucket": "working",
     "conformance": null,
-    "probe_message": "not implemented (NotImplemented)",
-    "probe_status": "not_implemented",
+    "probe_message": "OK",
+    "probe_status": "working",
     "screens": {
      "probe": true,
      "unit": true
@@ -93411,7 +93786,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist)",
+    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist.)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -93433,7 +93808,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist)",
+    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist.)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -93477,7 +93852,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist)",
+    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist.)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -93488,7 +93863,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist)",
+    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist.)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -93521,7 +93896,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist)",
+    "probe_message": "likely implemented (NoSuchKey: The specified key does not exist.)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -93532,7 +93907,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NoSuchUpload: The specified multipart upload does not exist (upload might )",
+    "probe_message": "likely implemented (NoSuchUpload: The specified upload does not exist. The upload ID may be in)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -93540,16 +93915,11 @@
     }
    },
    "UploadPartCopy": {
-    "absence": {
-     "class": "legacy_gap",
-     "decided_in": "wave-11 ledger row (surface-absence manifest build)",
-     "evidence": "stale probe row: the twin copy machinery serves the op \u2014 crates/s3/src/handler.rs:1918 (PUT with uploadId and x-amz-copy-source routes to the copy path); fork handler moto/s3/responses.py:2578 upload_part_copy; fresh-session verification answers 200 with CopyPartResult (verified 2026-10-24 and re-verified 2026-10-25), while the fleet sweep reproduces the same single-session degradation the PutObjectAcl row shows (400 NotImplemented via the empty-op catch-all, handler.rs:636) \u2014 a probe artifact, not absence",
-     "status": "not_implemented"
-    },
-    "bucket": "legacy_gap",
+    "absence": null,
+    "bucket": "working",
     "conformance": null,
-    "probe_message": "not implemented (NotImplemented)",
-    "probe_status": "not_implemented",
+    "probe_message": "likely implemented (NoSuchUpload: The specified upload does not exist. The upload ID may be in)",
+    "probe_status": "working",
     "screens": {
      "probe": true,
      "unit": true
@@ -93559,7 +93929,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (PreconditionFailed: At least one of the pre-conditions you specified did not hol)",
+    "probe_message": "OK",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -93570,7 +93940,7 @@
   "total": 110
  },
  "s3control": {
-  "covered": 84,
+  "covered": 85,
   "ops": {
    "AssociateAccessGrantsIdentityCenter": {
     "absence": {
@@ -94542,10 +94912,10 @@
    },
    "PutBucketVersioning": {
     "absence": null,
-    "bucket": "absent_crash_faithful",
+    "bucket": "working",
     "conformance": null,
-    "probe_message": "server crash (500: Internal Server Error)",
-    "probe_status": "500_error",
+    "probe_message": "implemented (NoSuchBucket)",
+    "probe_status": "working",
     "screens": {
      "probe": true,
      "unit": false
@@ -106409,7 +106779,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotFound: Topic arn:aws:sns:us-east-1:123456789012:thing/probe-test no)",
+    "probe_message": "implemented (InvalidParameter)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -106486,7 +106856,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotFound: Subscription arn:aws:sns:us-east-1:123456789012:thing/probe-)",
+    "probe_message": "implemented (InvalidParameter)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109319,7 +109689,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "likely implemented (InvalidArn: Invalid Role Arn: 'arn:aws:stepfunctions:us-east-1:123456789)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109352,7 +109722,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (StateMachineDoesNotExist: State machine arn:aws:stepfunctions:us-east-1:123456789012:t)",
+    "probe_message": "likely implemented (StateMachineDoesNotExist: State Machine Does Not Exist: 'arn:aws:stepfunctions:us-east)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109363,7 +109733,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "likely implemented (StateMachineDoesNotExist: State Machine Does Not Exist: 'arn:aws:stepfunctions:us-east)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109396,7 +109766,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (ExecutionDoesNotExist: Execution arn:aws:stepfunctions:us-east-1:123456789012:thing)",
+    "probe_message": "likely implemented (InvalidArn: Execution Does Not Exist: 'arn:aws:stepfunctions:us-east-1:1)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109418,7 +109788,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (StateMachineDoesNotExist: State machine arn:aws:stepfunctions:us-east-1:123456789012:t)",
+    "probe_message": "likely implemented (StateMachineDoesNotExist: State Machine Does Not Exist: 'arn:aws:stepfunctions:us-east)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109429,7 +109799,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (ResourceNotFound: Resource not found: 'arn:aws:stepfunctions:us-east-1:1234567)",
+    "probe_message": "likely implemented (StateMachineDoesNotExist: State Machine Does Not Exist: 'arn:aws:stepfunctions:us-east)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109440,7 +109810,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (ExecutionDoesNotExist: Execution arn:aws:stepfunctions:us-east-1:123456789012:thing)",
+    "probe_message": "likely implemented (ResourceNotFound: Resource not found: 'arn:aws:stepfunctions:us-east-1:1234567)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109462,7 +109832,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (ExecutionDoesNotExist: Execution arn:aws:stepfunctions:us-east-1:123456789012:thing)",
+    "probe_message": "likely implemented (InvalidArn: Execution Does Not Exist: 'arn:aws:stepfunctions:us-east-1:1)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109473,7 +109843,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "likely implemented (InvalidToken: Invalid Token: Invalid token)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109484,7 +109854,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "likely implemented (StateMachineDoesNotExist: State Machine Does Not Exist: 'arn:aws:stepfunctions:us-east)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109506,7 +109876,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "likely implemented (InvalidToken: Invalid Token: Invalid token)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109528,7 +109898,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "OK",
+    "probe_message": "likely implemented (InvalidToken: Invalid Token: Invalid token)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109550,7 +109920,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (StateMachineDoesNotExist: State machine arn:aws:stepfunctions:us-east-1:123456789012:t)",
+    "probe_message": "likely implemented (StateMachineDoesNotExist: State Machine Does Not Exist: 'arn:aws:stepfunctions:us-east)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109572,7 +109942,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-2188)",
+    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109583,7 +109953,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-2188)",
+    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109594,7 +109964,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-2188)",
+    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109605,7 +109975,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (StateMachineDoesNotExist: State machine arn:aws:stepfunctions:us-east-1:123456789012:t)",
+    "probe_message": "likely implemented (StateMachineDoesNotExist: State Machine Does Not Exist: 'arn:aws:stepfunctions:us-east)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109616,7 +109986,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (StateMachineDoesNotExist: State machine arn:aws:stepfunctions:us-east-1:123456789012:t)",
+    "probe_message": "likely implemented (StateMachineDoesNotExist: State Machine Does Not Exist: 'arn:aws:stepfunctions:us-east)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109627,7 +109997,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (ExecutionDoesNotExist: Execution arn:aws:stepfunctions:us-east-1:123456789012:thing)",
+    "probe_message": "likely implemented (InvalidArn: Execution Does Not Exist: 'arn:aws:stepfunctions:us-east-1:1)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109682,7 +110052,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (StateMachineDoesNotExist: State machine arn:aws:stepfunctions:us-east-1:123456789012:t)",
+    "probe_message": "likely implemented (StateMachineDoesNotExist: State Machine Does Not Exist: 'arn:aws:stepfunctions:us-east)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109693,7 +110063,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (ResourceNotFound: Resource not found: 'arn:aws:stepfunctions:us-east-1:1234567)",
+    "probe_message": "likely implemented (StateMachineDoesNotExist: State Machine Does Not Exist: 'arn:aws:stepfunctions:us-east)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -110988,7 +111358,7 @@
   "total": 25
  },
  "timestreaminfluxdb": {
-  "covered": 12,
+  "covered": 13,
   "ops": {
    "CreateDbCluster": {
     "absence": null,
@@ -111178,23 +111548,18 @@
     "probe_status": "working",
     "screens": {
      "probe": true,
-     "unit": false
+     "unit": true
     }
    },
    "UntagResource": {
-    "absence": {
-     "class": "legacy_gap",
-     "decided_in": "wave-11 ledger row (surface-absence manifest build)",
-     "evidence": "genuine fork-present residual: moto implements it \u2014 fork handler moto/timestreaminfluxdb/responses.py:92 untag_resource; the twin has no arm (rotocore/src/services/timestreaminfluxdb.rs names no UntagResource deny) and answers 501 \u2014 verified live 2026-10-24; needs the wave port",
-     "status": "not_implemented"
-    },
-    "bucket": "legacy_gap",
+    "absence": null,
+    "bucket": "working",
     "conformance": null,
-    "probe_message": "not implemented (501)",
-    "probe_status": "not_implemented",
+    "probe_message": "OK",
+    "probe_status": "working",
     "screens": {
      "probe": true,
-     "unit": false
+     "unit": true
     }
    },
    "UpdateDbCluster": {

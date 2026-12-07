@@ -1,12 +1,17 @@
 {
   "service": "emrcontainers",
-  "generated_at": "2026-11-01T17:08:06.113313+00:00",
-  "endpoint": "http://localhost:4566",
+  "generated_at": "2026-12-05T02:50:05.966276+00:00",
+  "impl_fingerprint": {
+    "rotocore/src/services/emrcontainers.rs": "2a9b764eb9004fb15c6d20039ceca7b5e419e231efb6aba3680cb1c1e41350b0",
+    "rotocore/src/services/emrcontainers/": "absent",
+    "crates/emrcontainers/src/": "absent"
+  },
+  "endpoint": "http://localhost:4578",
   "counts": {
-    "working": 9,
+    "working": 11,
     "needs_params": 0,
     "not_implemented": 12,
-    "500_error": 2,
+    "500_error": 0,
     "timeout": 0
   },
   "operations": [
@@ -82,8 +87,8 @@
     },
     {
       "operation": "ListJobRuns",
-      "status": "500_error",
-      "message": "server crash (500: <!doctype html>\n<html lang=en>\n<title>500 Internal Server Er)"
+      "status": "working",
+      "message": "likely implemented (InvalidToken: Invalid Token: Invalid token)"
     },
     {
       "operation": "ListJobTemplates",
@@ -107,8 +112,8 @@
     },
     {
       "operation": "ListVirtualClusters",
-      "status": "500_error",
-      "message": "server crash (500: <!doctype html>\n<html lang=en>\n<title>500 Internal Server Er)"
+      "status": "working",
+      "message": "likely implemented (InvalidToken: Invalid Token: Invalid token)"
     },
     {
       "operation": "StartJobRun",
@@ -125,10 +130,5 @@
       "status": "working",
       "message": "likely implemented (404: )"
     }
-  ],
-  "impl_fingerprint": {
-    "rotocore/src/services/emrcontainers.rs": "d0c3de1f095727769d58170543089f806547e049e7d7cecd8fd75e294a6dbc67",
-    "rotocore/src/services/emrcontainers/": "absent",
-    "crates/emrcontainers/src/": "absent"
-  }
+  ]
 }

@@ -1,12 +1,17 @@
 {
   "service": "s3control",
-  "generated_at": "2026-11-01T17:08:06.113313+00:00",
-  "endpoint": "http://localhost:4566",
+  "generated_at": "2026-12-05T04:05:46.650050+00:00",
+  "impl_fingerprint": {
+    "rotocore/src/services/s3control.rs": "absent",
+    "rotocore/src/services/s3control/": "2b6a1568a0ca6cb5f8200453afd1b8ba6db54a0a6fff478868c17a0635a5aba0",
+    "crates/s3control/src/": "absent"
+  },
+  "endpoint": "http://localhost:4577",
   "counts": {
-    "working": 84,
+    "working": 85,
     "needs_params": 0,
     "not_implemented": 11,
-    "500_error": 1,
+    "500_error": 0,
     "timeout": 0
   },
   "operations": [
@@ -427,8 +432,8 @@
     },
     {
       "operation": "PutBucketVersioning",
-      "status": "500_error",
-      "message": "server crash (500: Internal Server Error)"
+      "status": "working",
+      "message": "implemented (NoSuchBucket)"
     },
     {
       "operation": "PutJobTagging",
@@ -490,10 +495,5 @@
       "status": "working",
       "message": "likely implemented (NoSuchStorageLensGroup: The specified Storage Lens group does not exist: probe-test-)"
     }
-  ],
-  "impl_fingerprint": {
-    "rotocore/src/services/s3control.rs": "absent",
-    "rotocore/src/services/s3control/": "d6a0f07b5e222ce360833f77f8aa66d3d2124870ceda5207de06f4658474c030",
-    "crates/s3control/src/": "absent"
-  }
+  ]
 }

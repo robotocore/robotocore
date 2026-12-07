@@ -103,17 +103,13 @@ fn parse_xml(body: &[u8]) -> Option<El> {
     loop {
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(e)) => stack.push(El {
-                name: std::str::from_utf8(e.local_name().as_ref())
-                    .unwrap_or("")
-                    .to_string(),
+                name: e.local_name().as_ref().to_string(),
                 text: String::new(),
                 children: Vec::new(),
             }),
             Ok(Event::Empty(e)) => {
                 let el = El {
-                    name: std::str::from_utf8(e.local_name().as_ref())
-                        .unwrap_or("")
-                        .to_string(),
+                    name: e.local_name().as_ref().to_string(),
                     text: String::new(),
                     children: Vec::new(),
                 };
@@ -126,7 +122,7 @@ fn parse_xml(body: &[u8]) -> Option<El> {
                 }
             }
             Ok(Event::Text(t)) => {
-                if let (Some(node), Ok(text)) = (stack.last_mut(), t.unescape()) {
+                if let (Some(node), text) = (stack.last_mut(), t.xml_content(quick_xml::XmlVersion::Implicit1_0)) {
                     if !text.trim().is_empty() {
                         node.text.push_str(&text);
                     }
@@ -134,7 +130,7 @@ fn parse_xml(body: &[u8]) -> Option<El> {
             }
             Ok(Event::CData(t)) => {
                 if let Some(node) = stack.last_mut() {
-                    node.text.push_str(&String::from_utf8_lossy(t.as_ref()));
+                    node.text.push_str(t.as_ref());
                 }
             }
             Ok(Event::End(_)) => {

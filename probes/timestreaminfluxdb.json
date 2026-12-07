@@ -1,11 +1,16 @@
 {
   "service": "timestreaminfluxdb",
-  "generated_at": "2026-11-01T17:08:06.113313+00:00",
-  "endpoint": "http://localhost:4795",
+  "generated_at": "2026-12-05T03:30:37.145508+00:00",
+  "impl_fingerprint": {
+    "rotocore/src/services/timestreaminfluxdb.rs": "d55d2e2a44e41debae6e6398e1842ee7fa800a56fc44831e0609ba69033493d9",
+    "rotocore/src/services/timestreaminfluxdb/": "absent",
+    "crates/timestreaminfluxdb/src/": "absent"
+  },
+  "endpoint": "http://localhost:4578",
   "counts": {
-    "working": 12,
+    "working": 13,
     "needs_params": 0,
-    "not_implemented": 6,
+    "not_implemented": 5,
     "500_error": 1,
     "timeout": 0
   },
@@ -92,8 +97,8 @@
     },
     {
       "operation": "UntagResource",
-      "status": "not_implemented",
-      "message": "not implemented (501)"
+      "status": "working",
+      "message": "OK"
     },
     {
       "operation": "UpdateDbCluster",
@@ -105,10 +110,5 @@
       "status": "not_implemented",
       "message": "not implemented (501)"
     }
-  ],
-  "impl_fingerprint": {
-    "rotocore/src/services/timestreaminfluxdb.rs": "8abb1448a80d75377f7428849affbb6b02e4c75e05eb1c73467feec5b09671ab",
-    "rotocore/src/services/timestreaminfluxdb/": "absent",
-    "crates/timestreaminfluxdb/src/": "absent"
-  }
+  ]
 }

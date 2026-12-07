@@ -1,12 +1,12 @@
 {
   "service": "iam",
-  "generated_at": "2026-11-22T02:08:45.280389+00:00",
+  "generated_at": "2026-12-05T04:05:42.884919+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/iam.rs": "absent",
     "rotocore/src/services/iam/": "absent",
-    "crates/iam/src/": "859f817e780c76aeae27efb801e2182abb138866de4adba7ea6c6860a9a1abf0"
+    "crates/iam/src/": "369cac4ddbfd2005663357e7f43ddbcd8e14d79dd6a5754d4ff5fc42e69a10cd"
   },
-  "endpoint": "http://localhost:4566",
+  "endpoint": "http://localhost:4577",
   "counts": {
     "working": 176,
     "needs_params": 0,
@@ -498,7 +498,7 @@
     {
       "operation": "ListEntitiesForPolicy",
       "status": "working",
-      "message": "implemented (NoSuchEntity)"
+      "message": "OK"
     },
     {
       "operation": "ListGroupPolicies",

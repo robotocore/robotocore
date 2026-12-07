@@ -1,12 +1,12 @@
 {
   "service": "dynamodb",
-  "generated_at": "2026-11-12T15:05:24.322440+00:00",
+  "generated_at": "2026-12-05T02:11:13.122919+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/dynamodb.rs": "absent",
     "rotocore/src/services/dynamodb/": "absent",
-    "crates/dynamodb/src/": "8bd0729ac2fd7a82c5b981bfba3e34817c346ada54223c4ea1ae53e4b9ac0345"
+    "crates/dynamodb/src/": "4cffcc3df1d921b8481d102dc1dcb940a989a9bef97b6b15abd79e8916d35dcf"
   },
-  "endpoint": "http://localhost:4566",
+  "endpoint": "http://localhost:4578",
   "counts": {
     "working": 56,
     "needs_params": 0,

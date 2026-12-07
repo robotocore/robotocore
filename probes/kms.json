@@ -1,12 +1,12 @@
 {
   "service": "kms",
-  "generated_at": "2026-11-12T20:52:27.904972+00:00",
+  "generated_at": "2026-12-05T04:06:02.059371+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/kms.rs": "absent",
     "rotocore/src/services/kms/": "absent",
-    "crates/kms/src/": "cd68b0b8b424fecaec971f22b401ea4ed3f93c566055c837540e6b86d8e35b7f"
+    "crates/kms/src/": "1eccde5ed0cba7d37c1effcb61f65286e5e2a9b2b472b1e348ef32ba5c127a0d"
   },
-  "endpoint": "http://localhost:4566",
+  "endpoint": "http://localhost:4577",
   "counts": {
     "working": 53,
     "needs_params": 0,

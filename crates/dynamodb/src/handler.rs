@@ -2807,7 +2807,12 @@ impl DynamoDbHandler {
                 );
             }
             let mut consumed: Vec<Value> = Vec::new();
+            // moto responses.py:859 — the 16 MB response budget is shared
+            // across ALL tables in the request.
+            let mut result_size: u64 = 0;
+            let mut unprocessed_all: Map<String, Value> = Map::new();
             for (table_name, spec) in obj {
+                let mut unprocessed: Vec<Value> = Vec::new();
                 let keys = spec
                     .get("Keys")
                     .and_then(|v| v.as_array())
@@ -2871,6 +2876,20 @@ impl DynamoDbHandler {
                     };
                     drop(items);
                     let item_json = map_to_value(&item.attributes);
+                    // moto responses.py:882-891 — a single operation
+                    // retrieves up to 16 MB: the first key crossing the
+                    // budget moves into UnprocessedKeys instead of the
+                    // response, and the budget survives across tables.
+                    let size = {
+                        let item_json_obj =
+                            item_json.as_object().cloned().unwrap_or_default();
+                        crate::models::item_size(&item_json_obj)
+                    };
+                    if result_size + size > 16 * 1024 * 1024 {
+                        unprocessed.push(key_json.clone());
+                        continue;
+                    }
+                    result_size += size;
                     let projected = match &projection {
                         Some(p) => match expr_engine::parse_projection(p, &names) {
                             Ok(paths) => {
@@ -2883,6 +2902,9 @@ impl DynamoDbHandler {
                     found.push(projected);
                 }
                 responses.insert(table_name.clone(), Value::Array(found));
+                if !unprocessed.is_empty() {
+                    unprocessed_all.insert(table_name.clone(), json!({ "Keys": unprocessed }));
+                }
                 // moto responses.py:893-895 — BatchGetItem always renders the
                 // per-table ConsumedCapacity over the REQUESTED key count.
                 consumed.push(json!({
@@ -2894,7 +2916,7 @@ impl DynamoDbHandler {
                 200,
                 json!({
                     "Responses": responses,
-                    "UnprocessedKeys": {},
+                    "UnprocessedKeys": unprocessed_all,
                     "ConsumedCapacity": consumed,
                 }),
             );
