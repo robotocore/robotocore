@@ -1,12 +1,12 @@
 {
   "service": "sesv2",
-  "generated_at": "2026-12-05T03:11:53.676139+00:00",
+  "generated_at": "2026-12-07T06:53:24.412367+00:00",
   "impl_fingerprint": {
-    "rotocore/src/services/sesv2.rs": "8f06fb5dbcd931353f5a97676b1077d6fca8a36b0f32bdaafa27e189bdd1426a",
+    "rotocore/src/services/sesv2.rs": "30abd3710f75743487af578c3b6be388125bde418713ccf30893d2e60c0cb0eb",
     "rotocore/src/services/sesv2/": "absent",
     "crates/sesv2/src/": "absent"
   },
-  "endpoint": "http://localhost:4578",
+  "endpoint": "http://localhost:4577",
   "counts": {
     "working": 108,
     "needs_params": 0,
