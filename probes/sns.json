@@ -1,12 +1,12 @@
 {
   "service": "sns",
-  "generated_at": "2026-11-11T23:32:43.730971+00:00",
+  "generated_at": "2026-12-08T00:01:05.613977+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/sns.rs": "absent",
     "rotocore/src/services/sns/": "absent",
-    "crates/sns/src/": "61cf1821f7d328c6189090650d55e56fd4839d5fb7d2cadb91de6dc333261e7f"
+    "crates/sns/src/": "c3d614325c7c52f3288db30e4cd59938e169afe5540efd3096153504a98a93e5"
   },
-  "endpoint": "http://localhost:4566",
+  "endpoint": "http://localhost:4577",
   "counts": {
     "working": 41,
     "needs_params": 0,
@@ -158,7 +158,7 @@
     {
       "operation": "PublishBatch",
       "status": "working",
-      "message": "likely implemented (NotFound: Topic arn:aws:sns:us-east-1:123456789012:thing/probe-test no)"
+      "message": "implemented (InvalidParameter)"
     },
     {
       "operation": "PutDataProtectionPolicy",

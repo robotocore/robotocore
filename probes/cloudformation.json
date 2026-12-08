@@ -1,12 +1,12 @@
 {
   "service": "cloudformation",
-  "generated_at": "2026-11-06T03:17:42.806964+00:00",
+  "generated_at": "2026-12-08T00:01:04.425577+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/cloudformation.rs": "absent",
-    "rotocore/src/services/cloudformation/": "ed6855e66c4e6d37b96c0e43b84db466b132404877b45aade5be76e22e728e08",
+    "rotocore/src/services/cloudformation/": "c8675dcbf6704e6151c5c2e6737eaa10134d9d3c8bf433738e94bdb326f610b7",
     "crates/cloudformation/src/": "absent"
   },
-  "endpoint": "http://localhost:4566",
+  "endpoint": "http://localhost:4577",
   "counts": {
     "working": 86,
     "needs_params": 0,
