@@ -4,9 +4,9 @@ free port, unless ROBOTO_TWIN_URL points at an already-running twin."""
 import json
 import os
 import pathlib
+import socket
 import subprocess
 import time
-import socket
 import urllib.request
 
 import pytest

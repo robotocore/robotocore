@@ -32,7 +32,8 @@ import boto3
 import pytest
 
 MANIFEST = json.loads(
-    (pathlib.Path(__file__).resolve().parents[2] / "crates/lambda/runtime_manifest.json").read_text()
+    (pathlib.Path(__file__).resolve().parents[2]
+     / "crates/lambda/runtime_manifest.json").read_text()
 )
 ROWS = {r["name"]: r for r in MANIFEST["runtimes"]}
 

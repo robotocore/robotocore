@@ -13,6 +13,7 @@ pub mod runtime_manifest;
 pub mod snapshot;
 
 pub use bridge::{invoke_by_arn, register_state};
+pub use crate::models::LambdaState;
 pub use protocol::{AwsRequest, AwsResponse};
 
 pub struct DefaultLambdaHandler {
@@ -32,6 +33,13 @@ impl DefaultLambdaHandler {
     /// Request-scoped dispatch-timeout hint for the gateway (see
     /// `LambdaHandler::request_timeout_hint`): `Some(secs)` raises the
     /// blanket around a docker-mode lambda invoke.
+    /// Directly reach one (account, region) LambdaState — used by the
+    /// gateway's ESM engine tests to build asserted state classes that
+    /// create-time validation now rejects (unknown runtime names).
+    pub fn state_for(&self, account: u64, region: &str) -> LambdaState {
+        self.inner.state_for(account, region)
+    }
+
     pub fn request_timeout_hint(&self, req: &AwsRequest) -> Option<u64> {
         self.inner.request_timeout_hint(req)
     }

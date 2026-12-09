@@ -276,9 +276,11 @@ fn resolve_python(runtime: &str) -> PyBinary {
     }
     let exact = runtime_manifest::find(runtime).and_then(|e| e.exact_version.clone());
 
-    // Exact rungs first, in env order: repo venv when its version matches the
-    // runtime exactly, then a PATH binary named for the exact version
-    // (python{maj.minor} — an exact match by construction).
+    // Exact rungs, in env order: the manifest interpreter (image contract),
+    // then the repo venv when its version matches the runtime exactly. A bare
+    // PATH python{maj.minor} is NOT an exact rung: it lacks the twin's bundled
+    // deps (boto3), so "exact interpreter, wrong environment" silently breaks
+    // handlers that import the SDK (compat-suite regression, 2026-12-09).
     if let Some(venv_py) = repo_venv_python() {
         if let Some(venv_ver) = repo_venv_version() {
             if Some(&venv_ver) == exact.as_ref() {
@@ -286,11 +288,6 @@ fn resolve_python(runtime: &str) -> PyBinary {
             }
         } else {
             return PyBinary::Exact(venv_py);
-        }
-    }
-    if let Some(exact) = &exact {
-        if let Some(bin) = path_candidate(&format!("python{exact}")) {
-            return PyBinary::Exact(bin);
         }
     }
 
@@ -316,20 +313,6 @@ fn resolve_python(runtime: &str) -> PyBinary {
             PyBinary::Nearest(String::new())
         }
     }
-}
-
-fn path_candidate(bin: &str) -> Option<String> {
-    let paths = std::env::var("PATH").ok()?;
-    for dir in paths.split(':') {
-        if dir.is_empty() {
-            continue;
-        }
-        let candidate = std::path::Path::new(dir).join(bin);
-        if candidate.is_file() {
-            return Some(candidate.to_string_lossy().into_owned());
-        }
-    }
-    None
 }
 
 fn repo_venv_python() -> Option<String> {

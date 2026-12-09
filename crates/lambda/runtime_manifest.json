@@ -3,7 +3,8 @@
   "sources": [
     "docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html, fetched 2026-12-08",
     "runtime-support-policy deprecated table, verified 2026-12-08",
-    "docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.html (fetched 2026-12-08: deprecated table verified)"
+    "docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.html (fetched 2026-12-08: deprecated table verified)",
+    "provided + java8 deprecated-table rows re-verified 2026-12-09 (CI compat parity)"
   ],
   "runtimes": [
     {
@@ -433,6 +434,19 @@
         "deprecated_at": null,
         "block_create": null,
         "block_update": null
+      }
+    },
+    {
+      "name": "provided",
+      "family": "provided",
+      "language": "os-only",
+      "exact_version": null,
+      "interpreter": null,
+      "exec_mode": "bootstrap",
+      "phase": {
+        "deprecated_at": "2024-01-08",
+        "block_create": "2024-02-08",
+        "block_update": "2027-08-31"
       }
     }
   ]
