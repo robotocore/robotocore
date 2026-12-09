@@ -166,19 +166,16 @@ def _tool_runs(bin: str, args: list) -> bool:
     import subprocess
 
     try:
-        return subprocess.run(
-            [bin, *args], capture_output=True, timeout=30
-        ).returncode == 0
+        return subprocess.run([bin, *args], capture_output=True, timeout=30).returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
+
 
 def host_toolchain_blocker(family) -> "str | None":
     """java/dotnet rows need their host-side toolchains (javac+java / dotnet
     SDK) — the packaged image installs them; bare hosts skip with reason."""
     if family == "java":
-        if not (_tool_runs("javac", ["-version"]) and _tool_runs(
-            "java", ["-version"]
-        )):
+        if not (_tool_runs("javac", ["-version"]) and _tool_runs("java", ["-version"])):
             return "javac/java not available on this target"
     if family == "dotnet":
         if not _tool_runs("dotnet", ["--list-sdks"]):

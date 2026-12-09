@@ -35,23 +35,26 @@ def main() -> int:
             latest[entry["runtime"]] = entry["verdict"]
 
     missing = sorted(expected - set(latest))
-    unexpected = [{
-        "runtime": k,
-        "verdicts": [v],
-    } for k, v in latest.items() if k not in expected]
+    unexpected = [
+        {
+            "runtime": k,
+            "verdicts": [v],
+        }
+        for k, v in latest.items()
+        if k not in expected
+    ]
 
-    bad_verdict = sorted(
-        k for k, v in latest.items() if v not in VALID and k in expected
-    )
+    bad_verdict = sorted(k for k, v in latest.items() if v not in VALID and k in expected)
 
     if missing or bad_verdict or unexpected:
-        print(f"row-coverage FAIL: missing={missing} bad_verdict={bad_verdict} "
-              f"unexpected_rows={unexpected}")
+        print(
+            f"row-coverage FAIL: missing={missing} bad_verdict={bad_verdict} "
+            f"unexpected_rows={unexpected}"
+        )
         return 1
 
     counts = collections.Counter(latest.values())
-    print(f"row-coverage OK: {len(expected)}/{len(expected)} runtimes are covered "
-          f"({dict(counts)})")
+    print(f"row-coverage OK: {len(expected)}/{len(expected)} runtimes are covered ({dict(counts)})")
     return 0
 
 
