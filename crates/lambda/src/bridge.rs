@@ -297,6 +297,7 @@ pub fn invoke_by_arn(arn: &str, event: &Value) -> Option<InvokeOutcome> {
         )
     } else if runtime::is_python_runtime(&runtime_name) {
         runtime::execute_python(
+            &func.runtime.read().clone(),
             &zip_bytes,
             &layer_zips,
             &func.handler.read().clone(),

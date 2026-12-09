@@ -15,6 +15,7 @@
 //! on the twin host with the era `base.run_subprocess` protocol (event JSON
 //! on stdin, result on stdout, error JSON + non-zero exit on failure).
 
+use crate::runtime_manifest;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::fs;
@@ -22,6 +23,7 @@ use std::io::Write;
 use std::path::PathBuf;
 use std::process::{Child, Stdio};
 use std::sync::mpsc;
+use std::sync::OnceLock;
 
 /// Result of executing a function handler.
 pub struct ExecResult {
@@ -236,6 +238,153 @@ pub(crate) fn safe_dir_name(fn_name: &str) -> String {
         .collect()
 }
 
+/// Per-runtime fallback policy. `ROBOTO_LAMBDA_MISSING_RUNTIME=fail` turns a
+/// missing exact interpreter into the canonical degradation (error trio);
+/// the default (`nearest`) keeps handlers running on the closest toolchain
+/// while logging loudly — exact interpreters arrive via the manifest (baked
+/// base set, plus runtime packs faulted in on first use), after which the
+/// fallback stops existing (see RUNTIME-FAULTING for on-demand packs).
+fn allow_missing_nearest() -> bool {
+    !std::env::var("ROBOTO_LAMBDA_MISSING_RUNTIME")
+        .map(|v| v.eq_ignore_ascii_case("fail"))
+        .unwrap_or(false)
+}
+
+/// Canonical degradation: the audit-verified soft shape (HTTP 200 with a
+/// `Runtime.InvalidRuntime` function error), used when fail-policy has no
+/// executor for a runtime the manifest knows.
+fn degraded_runtime_result(name: &str, reason: &str) -> ExecResult {
+    eprintln!("[robotocore] lambda degraded: {name}: {reason}");
+    ExecResult {
+        payload: "null".to_string(),
+        function_error: Some("Runtime.InvalidRuntime".to_string()),
+        logs: String::new(),
+    }
+}
+
+/// Which interpreter runs a python invocation: manifest contract, else the
+/// repo venv when its version matches the runtime's exact version exactly,
+/// else the legacy nearest (moto-env) shim.
+pub(crate) enum PyBinary {
+    Exact(String),
+    Nearest(String),
+}
+
+fn resolve_python(runtime: &str) -> PyBinary {
+    if let Some(interp) = runtime_manifest::manifest_interpreter_exact(runtime) {
+        return PyBinary::Exact(interp.0);
+    }
+    let exact = runtime_manifest::find(runtime).and_then(|e| e.exact_version.clone());
+
+    // Exact rungs first, in env order: repo venv when its version matches the
+    // runtime exactly, then a PATH binary named for the exact version
+    // (python{maj.minor} — an exact match by construction).
+    if let Some(venv_py) = repo_venv_python() {
+        if let Some(venv_ver) = repo_venv_version() {
+            if Some(&venv_ver) == exact.as_ref() {
+                return PyBinary::Exact(venv_py);
+            }
+        } else {
+            return PyBinary::Exact(venv_py);
+        }
+    }
+    if let Some(exact) = &exact {
+        if let Some(bin) = path_candidate(&format!("python{exact}")) {
+            return PyBinary::Exact(bin);
+        }
+    }
+
+    // Nothing exact: nearest is a *labeled* fallback under the default
+    // policy; ROBOTO_LAMBDA_MISSING_RUNTIME=fail turns it into the
+    // canonical degradation. The venv-mismatch has a specific reason.
+    let reason = match exact {
+        Some(v) => {
+            format!("no exact interpreter for {runtime} (wanted {v}; venv/toolchain mismatch)")
+        }
+        None => format!("runtime {runtime} has no pinned interpreter"),
+    };
+    match allow_missing_nearest() {
+        true => {
+            if let Some(venv_py) = repo_venv_python() {
+                PyBinary::Nearest(venv_py)
+            } else {
+                PyBinary::Nearest(find_python3())
+            }
+        }
+        false => {
+            eprintln!("[robotocore] lambda degraded: {runtime}: {reason}");
+            PyBinary::Nearest(String::new())
+        }
+    }
+}
+
+fn path_candidate(bin: &str) -> Option<String> {
+    let paths = std::env::var("PATH").ok()?;
+    for dir in paths.split(':') {
+        if dir.is_empty() {
+            continue;
+        }
+        let candidate = std::path::Path::new(dir).join(bin);
+        if candidate.is_file() {
+            return Some(candidate.to_string_lossy().into_owned());
+        }
+    }
+    None
+}
+
+fn repo_venv_python() -> Option<String> {
+    static VENV: OnceLock<Option<String>> = OnceLock::new();
+    VENV.get_or_init(|| {
+        let exe = std::env::current_exe().ok()?;
+        let mut dir = exe.parent().map(|p| p.to_path_buf());
+        for _ in 0..3 {
+            if let Some(d) = &dir {
+                let cand = d.join(".venv/bin/python3");
+                if cand.exists() {
+                    return Some(cand.to_string_lossy().into_owned());
+                }
+                dir = d.parent().map(|p| p.to_path_buf());
+            }
+        }
+        None
+    })
+    .clone()
+}
+
+fn repo_venv_version() -> Option<String> {
+    static VER: OnceLock<Option<String>> = OnceLock::new();
+    VER.get_or_init(|| {
+        let exe = std::env::current_exe().ok()?;
+        let mut dir = exe.parent().map(|p| p.to_path_buf());
+        for _ in 0..3 {
+            if let Some(d) = &dir {
+                let cfg = d.join(".venv/pyvenv.cfg");
+                if let Ok(text) = std::fs::read_to_string(&cfg) {
+                    for line in text.lines() {
+                        let line = line.trim();
+                        // pyvenv.cfg: `version = 3.14` or `version_info = 3.14.x`
+                        if let Some((k, v)) = line.split_once('=') {
+                            let k = k.trim();
+                            if k == "version" || k == "version_info" {
+                                let v = v.trim();
+                                let mut parts = v.split('.');
+                                let major = parts.next().unwrap_or("");
+                                let minor = parts.next().unwrap_or("");
+                                if !major.is_empty() {
+                                    return Some(format!("{major}.{minor}"));
+                                }
+                            }
+                        }
+                    }
+                }
+                dir = d.parent().map(|p| p.to_path_buf());
+            }
+        }
+        None
+    })
+    .clone()
+}
+
 fn missing_runtime_result(msg: &str) -> ExecResult {
     ExecResult {
         payload: json!({"errorMessage": msg, "errorType": "Runtime.InternalError"}).to_string(),
@@ -364,6 +513,7 @@ pub(crate) fn communicate_event(
 /// * `env_vars` — user-configured environment variables from the function config
 #[allow(clippy::too_many_arguments)]
 pub fn execute_python(
+    runtime: &str,
     code_zip: &[u8],
     layer_zips: &[Vec<u8>],
     handler: &str,
@@ -423,7 +573,28 @@ pub fn execute_python(
     if fs::write(&shim, SHIM_PY).is_err() {
         return missing_runtime_result("failed to write handler shim");
     }
-    let mut cmd = std::process::Command::new(find_python3());
+    // Exact-version ladder: manifest contract → matching venv →
+    // nearest (policy applies). Never invents a runtime name: validation
+    // happens at create/update time.
+    let python = match resolve_python(runtime) {
+        crate::runtime::PyBinary::Exact(p) => p,
+        crate::runtime::PyBinary::Nearest(p) => {
+            let resolved = if p.is_empty() {
+                find_python3()
+            } else {
+                p.clone()
+            };
+            eprintln!("[robotocore] lambda nearest: {runtime} -> {resolved}");
+            if !allow_missing_nearest() {
+                return degraded_runtime_result(
+                    runtime,
+                    "no exact interpreter for this runtime in this image",
+                );
+            }
+            resolved
+        }
+    };
+    let mut cmd = std::process::Command::new(&python);
     cmd.arg(shim)
         .arg(work.as_os_str())
         .stdout(Stdio::piped())
@@ -866,10 +1037,16 @@ fn find_node(runtime: &str) -> Option<String> {
     }
     // Versioned preference (era _RUNTIME_BINARY): Lambda identifiers to the
     // versioned binary name in the image.
+    // manifest contract first: the packaged image carries the exact binary
+    if let Some((interp, _)) = runtime_manifest::manifest_interpreter_exact(runtime) {
+        return Some(interp);
+    }
     let preferred = match runtime {
         "nodejs18.x" => Some("node18"),
         "nodejs20.x" => Some("node20"),
         "nodejs22.x" => Some("node22"),
+        "nodejs24.x" => Some("node24"),
+        "nodejs26.x" => Some("node26"),
         _ => None,
     };
     if let Some(pref) = preferred {
@@ -1796,6 +1973,50 @@ pub fn execute_java(
         return missing_runtime_result(&e);
     }
 
+    // User `.java` sources shipped in the deployment zip are compiled at
+    // invoke (era java.py parity; dotnet stages .cs the same way). The
+    // classpath below already puts the work dir first.
+    {
+        let mut user_java: Vec<std::path::PathBuf> = Vec::new();
+        if let Ok(rd) = fs::read_dir(&work) {
+            for e in rd.flatten() {
+                if e.path().extension().and_then(|x| x.to_str()) == Some("java") {
+                    user_java.push(e.path());
+                }
+            }
+        }
+        if !user_java.is_empty() {
+            let Some(javac) = find_javac() else {
+                cleanup(&work);
+                return ExecResult {
+                    payload: "null".to_string(),
+                    function_error: Some("Runtime.InvalidRuntime".to_string()),
+                    logs: "javac not found".to_string(),
+                };
+            };
+            let mut c = std::process::Command::new(&javac);
+            for f in &user_java {
+                c.arg(f);
+            }
+            let out = c.output();
+            match out {
+                Ok(o) if o.status.success() => {}
+                Ok(o) => {
+                    cleanup(&work);
+                    return ExecResult {
+                        payload: json!({"errorMessage": String::from_utf8_lossy(&o.stderr).to_string(), "errorType": "Runtime.ImportModuleError"}).to_string(),
+                        function_error: Some("Runtime.ImportModuleError".to_string()),
+                        logs: String::from_utf8_lossy(&o.stderr).to_string(),
+                    };
+                }
+                Err(e) => {
+                    cleanup(&work);
+                    return missing_runtime_result(&e.to_string());
+                }
+            }
+        }
+    }
+
     // Era classpath order: bootstrap dir, code dir, lib/*.jar, root *.jar,
     // java/ (layer dir), java/lib/*.jar. Sorted for determinism (the era's
     // glob order was OS-defined and unrelied-on).
@@ -1845,6 +2066,7 @@ pub fn execute_java(
     );
 
     let result = run_subprocess_family(&mut cmd, event, timeout_secs);
+
     cleanup(&work);
     result
 }
@@ -2270,7 +2492,9 @@ pub fn execute_dotnet(
 // === custom runtime execution (port/port-lambda-custom) ===
 pub fn is_custom_runtime(runtime: &str) -> bool {
     let r = runtime.trim().to_ascii_lowercase();
-    r.starts_with("provided") || r.starts_with("go")
+    // `custom` is the customer-managed runtime family: bootstrap replay too
+    // (AWS parity; the manifest's family field agrees).
+    r.starts_with("provided") || r.starts_with("go") || r == "custom"
 }
 
 /// Total decompressed-bytes bound per extraction (layer or code package).
@@ -2727,6 +2951,7 @@ pub fn execute_family(
     }
     if is_python_runtime(runtime) {
         return execute_python(
+            runtime,
             code_zip,
             layer_zips,
             handler,
@@ -2789,6 +3014,7 @@ mod tests {
         let code = "def handler(e, c):\n    return {'ok': e.get('x')}";
         let zip = make_zip(code);
         let res = execute_python(
+            "python3.14",
             &zip,
             &[],
             "lambda_function.handler",
@@ -2817,6 +3043,7 @@ mod tests {
         let zip = make_zip(code);
         let started = std::time::Instant::now();
         let res = execute_python(
+            "python3.14",
             &zip,
             &[],
             "lambda_function.handler",
@@ -2846,6 +3073,7 @@ mod tests {
         let code = "def handler(e, c):\n    raise ValueError('boom')";
         let zip = make_zip(code);
         let res = execute_python(
+            "python3.14",
             &zip,
             &[],
             "lambda_function.handler",
@@ -2903,6 +3131,7 @@ mod tests {
         let code = "import laymod\ndef handler(e, c):\n    return {'val': laymod.val()}\n";
         let zip = make_zip(code);
         let res = execute_python(
+            "python3.14",
             &zip,
             &[layer_zip],
             "lambda_function.handler",
@@ -2927,6 +3156,7 @@ mod tests {
         let code = "def handler(e, c):\n    for i in range(6000):\n        print('x' * 100, i)\n    return 'done'\n";
         let zip = make_zip(code);
         let res = execute_python(
+            "python3.14",
             &zip,
             &[],
             "lambda_function.handler",
@@ -3069,6 +3299,7 @@ exports.handler = async (event, context) => {
         let mut env = HashMap::new();
         env.insert("MY_VAR".to_string(), "hello123".to_string());
         let res = execute_python(
+            "python3.14",
             &zip,
             &[],
             "lambda_function.handler",
@@ -4077,6 +4308,7 @@ with zipfile.ZipFile(sys.argv[1], "w", compression=zipfile.ZIP_DEFLATED) as zf:
     fn python_shim_rejects_a_zip_bomb_at_the_budget() {
         let zip = make_zip_bomb();
         let res = execute_python(
+            "python3.14",
             &zip,
             &[],
             "lambda_function.handler",

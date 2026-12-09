@@ -17,6 +17,7 @@ use crate::models::{
 };
 use crate::protocol::{function_not_found, path_segments, resolve_fn, AwsRequest, AwsResponse};
 use crate::runtime;
+use crate::runtime_manifest;
 
 /// moto `InvalidRoleFormat.pattern` (awslambda/exceptions.py:32), matched
 /// with `re.match` semantics: anchored at the start only — trailing text
@@ -499,10 +500,18 @@ impl LambdaHandler {
                 &format!("Function already exist: {name}"),
             );
         }
-        let func = Arc::new(LambdaFunction::new(req.account, &req.region, name.clone()));
-        if let Some(rt) = req.param_str("Runtime") {
-            *func.runtime.write() = rt;
+        // Runtime is required and validated against the manifest — no default.
+        let requested_runtime = match req.param_str("Runtime") {
+            Some(rt) if !rt.is_empty() => rt,
+            _ => {
+                return AwsResponse::error(400, "InvalidParameterValueException", "Missing Runtime")
+            }
+        };
+        if let Err(rej) = runtime_manifest::validate_runtime(&requested_runtime) {
+            return AwsResponse::error(400, rej.kind, &rej.message);
         }
+        let func = Arc::new(LambdaFunction::new(req.account, &req.region, name.clone()));
+        *func.runtime.write() = requested_runtime;
         if let Some(h) = req.param_str("Handler") {
             *func.handler.write() = h;
         }
@@ -781,6 +790,11 @@ impl LambdaHandler {
             Ok(f) => f,
             Err(resp) => return resp,
         };
+        // Block-update phase: AWS stops code updates for functions on a
+        // blocked runtime (enforce mode mirrors it; label mode accepts).
+        if let Err(rej) = runtime_manifest::validate_update_existing(&func.runtime.read()) {
+            return AwsResponse::error(400, rej.kind, &rej.message);
+        }
         // UpdateFunctionCode carries ZipFile at the top level of the body,
         // or an S3 source (S3Bucket + S3Key) resolved from the S3 store.
         let zip = match resolve_code_source(
@@ -822,7 +836,16 @@ impl LambdaHandler {
             *func.role.write() = r;
         }
         if let Some(rt) = req.param_str("Runtime") {
+            if let Err(rej) = runtime_manifest::validate_runtime(&rt) {
+                return AwsResponse::error(400, rej.kind, &rej.message);
+            }
             *func.runtime.write() = rt;
+        } else if req.params.get("Handler").is_some() || req.params.get("MemorySize").is_some() {
+            // No runtime change: a config update that keeps a create/update
+            // blocked runtime is gated at the stored runtime's block dates.
+            if let Err(rej) = runtime_manifest::validate_update_existing(&func.runtime.read()) {
+                return AwsResponse::error(400, rej.kind, &rej.message);
+            }
         }
         if let Some(vpc) = req.params.get("VpcConfig") {
             *func.vpc_config.write() = Some(vpc.clone());
@@ -1068,6 +1091,7 @@ impl LambdaHandler {
             });
         }
         Ok(runtime::execute_python(
+            &func.runtime.read().clone(),
             &zip_bytes,
             &layer_zips,
             &func.handler.read().clone(),
@@ -4026,59 +4050,33 @@ mod tests {
     }
 
     /// Build a minimal (python-zipfile) deployment package for handler tests.
-    fn make_code_zip(code: &str) -> Vec<u8> {
-        let dir = std::env::temp_dir().join(format!("lam-hzip-{}", uuid::Uuid::new_v4().simple()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let zpath = dir.join("t.zip");
-        let snippet = "import io, sys, zipfile\nbuf = io.BytesIO()\nze = zipfile.ZipFile(buf, 'w')\nze.writestr('index.js', sys.argv[2])\nze.close()\nopen(sys.argv[1], 'wb').write(buf.getvalue())\n";
-        let result = std::process::Command::new("python3")
-            .arg("-c")
-            .arg(snippet)
-            .arg(zpath.as_os_str())
-            .arg(code)
-            .stdin(std::process::Stdio::null())
-            .output()
-            .expect("python3 failed");
-        assert!(result.status.success(), "zip maker failed");
-        let z = std::fs::read(&zpath).unwrap();
-        let _ = std::fs::remove_dir_all(&dir);
-        z
-    }
 
     #[test]
-    fn test_non_python_runtime_invoke_is_error_shaped() {
-        // Runtimes with no executor keep the InvalidRuntime shape; nodejs
-        // runs through the node bootstrap and the managed families
-        // (ruby/java/dotnet) through their era executors — so the fixture
-        // uses an identifier no executor family claims.
-        let zip_b64 = base64::engine::general_purpose::STANDARD
-            .encode(make_code_zip("exports.handler = async (e) => ({ok: true})"));
+    fn test_create_rejects_unknown_runtime() {
+        // Create-time rejection matches AWS: an unknown runtime errors with
+        // 400 before entering state; label mode still accepts create-blocked
+        // names (python3.10 blocks create in 2027).
         let handler = LambdaHandler::new();
-        handler.handle(make_req(
+        let resp = handler.handle(make_req(
             "POST",
             json!({
                 "FunctionName": "node-fn",
                 "Runtime": "bogus10",
                 "Handler": "app.handler",
-                "Code": {"ZipFile": zip_b64}
+                "Code": {"ZipFile": ""}
             }),
             "/2015-03-31/functions",
         ));
-        let mut req = make_req(
+        assert_eq!(resp.status, 400);
+        assert!(resp.body.contains("bogus10"), "{}", resp.body);
+        // In label mode (the default) create-blocked names still succeed —
+        // only unknown names are rejected here.
+        let ok = handler.handle(make_req(
             "POST",
-            json!({}),
-            "/2015-03-31/functions/node-fn/invocations",
-        );
-        req.headers.insert(
-            "x-amz-invocation-type".to_string(),
-            "RequestResponse".to_string(),
-        );
-        let resp = handler.handle(req);
-        assert_eq!(resp.status, 200);
-        assert_eq!(resp.body, "null");
-        assert!(resp.headers.iter().any(|(k, v)| {
-            k.eq_ignore_ascii_case("x-amz-function-error") && v == "Runtime.InvalidRuntime"
-        }));
+            json!({"FunctionName": "node-fn", "Runtime": "python3.10", "Handler": "app.handler", "Code": {"ZipFile": ""}}),
+            "/2015-03-31/functions",
+        ));
+        assert_eq!(ok.status, 201, "{}", ok.body); // twin mirrors real AWS 201
     }
 
     #[test]
@@ -4120,12 +4118,12 @@ mod tests {
         let handler = LambdaHandler::new();
         handler.handle(make_req(
             "POST",
-            json!({"FunctionName": "func1"}),
+            json!({"FunctionName": "func1", "Runtime": "python3.12"}),
             "/2015-03-31/functions",
         ));
         handler.handle(make_req(
             "POST",
-            json!({"FunctionName": "func2"}),
+            json!({"FunctionName": "func2", "Runtime": "python3.12"}),
             "/2015-03-31/functions",
         ));
         let resp = handler.handle(make_req("GET", json!({}), "/2015-03-31/functions"));
@@ -4139,7 +4137,7 @@ mod tests {
         let handler = LambdaHandler::new();
         handler.handle(make_req(
             "POST",
-            json!({"FunctionName": "ver-func"}),
+            json!({"FunctionName": "ver-func", "Runtime": "python3.12"}),
             "/2015-03-31/functions",
         ));
         let resp = handler.handle(make_req(
@@ -4163,7 +4161,7 @@ mod tests {
     #[test]
     fn test_invoke_event_type() {
         let handler = LambdaHandler::new();
-        let payload = json!({"FunctionName": "inv-func", "Code": {"ZipFile": ""}, "Handler": "lambda_function.handler"});
+        let payload = json!({"FunctionName": "inv-func", "Runtime": "python3.12", "Code": {"ZipFile": ""}, "Handler": "lambda_function.handler"});
         handler.handle(make_req("POST", payload, "/2015-03-31/functions"));
         let mut req = make_req(
             "POST",
@@ -5463,5 +5461,30 @@ mod tests {
             "get body: {}",
             got.body
         );
+    }
+    #[test]
+    fn test_update_function_configuration_changes_runtime() {
+        // The invoke planner derives from the function's *current* runtime on
+        // every invoke (no plan caching) — a runtime update takes effect for
+        // the next call by construction. This guards the observable surface.
+        let handler = LambdaHandler::new();
+        handler.handle(make_req(
+            "POST",
+            json!({"FunctionName": "upd-fn", "Runtime": "python3.12", "Handler": "index.handler"}),
+            "/2015-03-31/functions",
+        ));
+        let upd = handler.handle(make_req(
+            "PUT",
+            json!({"Runtime": "nodejs22.x"}),
+            "/2015-03-31/functions/upd-fn/configuration",
+        ));
+        assert_eq!(upd.status, 200, "{}", upd.body);
+        assert!(upd.body.contains("nodejs22.x"), "{}", upd.body);
+        let get = handler.handle(make_req(
+            "GET",
+            json!({}),
+            "/2015-03-31/functions/upd-fn/configuration",
+        ));
+        assert!(get.body.contains("nodejs22.x"), "{}", get.body);
     }
 }
