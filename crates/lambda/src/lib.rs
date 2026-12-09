@@ -12,8 +12,8 @@ pub mod runtime;
 pub mod runtime_manifest;
 pub mod snapshot;
 
-pub use bridge::{invoke_by_arn, register_state};
 pub use crate::models::LambdaState;
+pub use bridge::{invoke_by_arn, register_state};
 pub use protocol::{AwsRequest, AwsResponse};
 
 pub struct DefaultLambdaHandler {

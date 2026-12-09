@@ -1,10 +1,10 @@
 {
   "service": "lambda",
-  "generated_at": "2026-12-09T01:45:18.296273+00:00",
+  "generated_at": "2026-12-09T02:16:54.198871+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/lambda.rs": "absent",
     "rotocore/src/services/lambda/": "absent",
-    "crates/lambda/src/": "15e26df7ed86eaed577be507895a9a006ad152aaff7e72fbb97d1591cd8c5508"
+    "crates/lambda/src/": "ca2a6ff349a6c9592f1c0171243391bb94b22988aeb57ed0040b8cabfe91c275"
   },
   "endpoint": "http://localhost:4566",
   "counts": {
