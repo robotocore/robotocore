@@ -9,6 +9,7 @@ pub mod handler;
 pub mod models;
 pub mod protocol;
 pub mod runtime;
+pub mod runtime_manifest;
 pub mod snapshot;
 
 pub use bridge::{invoke_by_arn, register_state};
