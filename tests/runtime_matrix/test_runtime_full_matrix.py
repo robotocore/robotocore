@@ -32,8 +32,9 @@ import boto3
 import pytest
 
 MANIFEST = json.loads(
-    (pathlib.Path(__file__).resolve().parents[2]
-     / "crates/lambda/runtime_manifest.json").read_text()
+    (
+        pathlib.Path(__file__).resolve().parents[2] / "crates/lambda/runtime_manifest.json"
+    ).read_text()
 )
 ROWS = {r["name"]: r for r in MANIFEST["runtimes"]}
 
@@ -47,14 +48,9 @@ PY_ECHO = (
     "    return {'lang': 'python', 'echo': platform.python_version()}\n"
 )
 NODE_ECHO = (
-    "exports.handler = async (event) => "
-    "({'lang': 'nodejs', 'echo': process.versions.node});\n"
+    "exports.handler = async (event) => ({'lang': 'nodejs', 'echo': process.versions.node});\n"
 )
-RUBY_ECHO = (
-    "def handler(event:, context:)\n"
-    "  { lang: 'ruby', echo: RUBY_VERSION }\n"
-    "end\n"
-)
+RUBY_ECHO = "def handler(event:, context:)\n  { lang: 'ruby', echo: RUBY_VERSION }\nend\n"
 JAVA_HANDLER = chr(10).join(
     [
         "public class Handler {",
@@ -74,7 +70,7 @@ DOTNET_HANDLER_CS = (
     "    public class Function\n    {\n"
     "        public string Handler(string eventJson, object context)\n"
     "        {\n"
-    '            string ver = Environment.Version.ToString();\n'
+    "            string ver = Environment.Version.ToString();\n"
     '            return "{\\"lang\\":\\"dotnet\\",\\"echo\\":\\"" + ver + "\\"}";\n'
     "        }\n"
     "    }\n"
@@ -179,9 +175,7 @@ def host_toolchain_blocker(family) -> "str | None":
     return None
 
 
-@pytest.mark.parametrize(
-    "row", list(ROWS.values()), ids=lambda r: r["name"]
-)
+@pytest.mark.parametrize("row", list(ROWS.values()), ids=lambda r: r["name"])
 def test_runtime_row_integration(row, twin):
     """create + invoke through the real executor; assert the handler output
     identifies the family, then record exact vs labeled-nearest. java rows
@@ -292,4 +286,3 @@ def test_degraded_invoke_is_canonical_error_not_silent(twin_fail):
         # correct execution of the declared version is also contract-compliant
         payload = json.loads(res["Payload"].read())
         assert payload["echo"].startswith("3.15"), payload
-
