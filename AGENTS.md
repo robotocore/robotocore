@@ -336,13 +336,29 @@ result = lam.invoke(FunctionName="hello", Payload=json.dumps({}))
 print(json.loads(result["Payload"].read()))  # {"ok": True}
 ```
 
-Lambda runtimes: the engine executes `python*`/`custom`/`provided.*`
-in-process, `nodejs` via node, and the managed families natively in-process
-when their toolchains are on the host (`ruby` via `which ruby`, `java` when
-javac+java resolve — the bridge compiles once per process —, `dotnet` when
-the dotnet CLI resolves; a missing toolchain answers `Runtime.InvalidRuntime`).
-`GET /_robotocore/runtimes` reports what
-the running server can actually execute:
+Lambda runtimes: `crates/lambda/runtime_manifest.json` is the single source
+of truth (every AWS Event-Function runtime with exact-version, lifecycle
+dates: deprecation → block-create → block-update, and the intended
+executor). `create_function` and the update ops validate the runtime
+against the manifest — unknown names reject with AWS-parity
+`InvalidParameterValueException` instead of inventing `python3.12`.
+Invoke resolves the declared per-version interpreter: baked `/opt/<lang>`
+path first, then the repo `.venv` only when its version matches exactly,
+then year-ern PATH binaries; nothing exact falls back to the closest
+toolchain with a loud stderr marker, or with
+`ROBOTO_LAMBDA_MISSING_RUNTIME=fail` answers the canonical
+`Runtime.InvalidRuntime` degradation. Deploy zips may ship raw `.java`
+sources (compiled at invoke). `GET /_robotocore/runtimes` reports what the
+running server can actually execute. Lifecycle knobs:
+`ROBOTO_LAMBDA_LIFECYCLE=`label`|enforce` (label accepts deprecated-phase
+names; enforce mirrors AWS block-create/block-update),
+`ROBOTO_LAMBDA_MISSING_RUNTIME=`nearest`|fail`.
+
+Integration coverage: `tests/runtime_matrix/` runs create+invoke for every
+manifest row with the row's real executor (CI lane `runtime matrix`;
+two sessions — source twin + the packaged `java-and-dotnet` image where
+the java/dotnet toolchains live). The row-coverage gate fails CI if a
+manifest row is added without an integration run.
 
 - Default (`LAMBDA_EXECUTOR=local`): host-toolchain families only.
 - `LAMBDA_EXECUTOR=docker`: every mapped AWS runtime executes inside its

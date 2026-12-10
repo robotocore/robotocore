@@ -1,0 +1,453 @@
+{
+  "policy_date": "2026-12-08",
+  "sources": [
+    "docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html, fetched 2026-12-08",
+    "runtime-support-policy deprecated table, verified 2026-12-08",
+    "docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.html (fetched 2026-12-08: deprecated table verified)",
+    "provided + java8 deprecated-table rows re-verified 2026-12-09 (CI compat parity)"
+  ],
+  "runtimes": [
+    {
+      "name": "nodejs26.x",
+      "family": "nodejs",
+      "language": "node",
+      "exact_version": "26",
+      "interpreter": "/opt/nodejs/26/bin/node",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2029-04-30",
+        "block_create": "2029-06-01",
+        "block_update": "2029-07-01"
+      }
+    },
+    {
+      "name": "nodejs24.x",
+      "family": "nodejs",
+      "language": "node",
+      "exact_version": "24",
+      "interpreter": "/opt/nodejs/24/bin/node",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2028-04-30",
+        "block_create": "2028-06-01",
+        "block_update": "2028-07-01"
+      }
+    },
+    {
+      "name": "nodejs22.x",
+      "family": "nodejs",
+      "language": "node",
+      "exact_version": "22",
+      "interpreter": "/opt/nodejs/22/bin/node",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2027-05-30",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "python3.15",
+      "family": "python",
+      "language": "cpython",
+      "exact_version": "3.15",
+      "interpreter": "/opt/python/3.15/bin/python3.15",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2029-06-30",
+        "block_create": "2029-07-31",
+        "block_update": "2029-08-31"
+      }
+    },
+    {
+      "name": "python3.14",
+      "family": "python",
+      "language": "cpython",
+      "exact_version": "3.14",
+      "interpreter": "/opt/python/3.14/bin/python3.14",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2029-06-30",
+        "block_create": "2029-07-31",
+        "block_update": "2029-08-31"
+      }
+    },
+    {
+      "name": "python3.13",
+      "family": "python",
+      "language": "cpython",
+      "exact_version": "3.13",
+      "interpreter": "/opt/python/3.13/bin/python3.13",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2029-06-30",
+        "block_create": "2029-07-31",
+        "block_update": "2029-08-31"
+      }
+    },
+    {
+      "name": "python3.12",
+      "family": "python",
+      "language": "cpython",
+      "exact_version": "3.12",
+      "interpreter": "/opt/python/3.12/bin/python3.12",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2028-10-31",
+        "block_create": "2028-11-30",
+        "block_update": "2029-01-10"
+      }
+    },
+    {
+      "name": "python3.11",
+      "family": "python",
+      "language": "cpython",
+      "exact_version": "3.11",
+      "interpreter": "/opt/python/3.11/bin/python3.11",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2027-06-30",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "java25",
+      "family": "java",
+      "language": "jvm",
+      "exact_version": "25",
+      "interpreter": "/opt/java/25/bin/java",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2029-06-30",
+        "block_create": "2029-07-31",
+        "block_update": "2029-08-31"
+      }
+    },
+    {
+      "name": "java21",
+      "family": "java",
+      "language": "jvm",
+      "exact_version": "21",
+      "interpreter": "/opt/java/21/bin/java",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2029-06-30",
+        "block_create": "2029-07-31",
+        "block_update": "2029-08-31"
+      }
+    },
+    {
+      "name": "java17.al2023",
+      "family": "java",
+      "language": "jvm",
+      "exact_version": "17",
+      "interpreter": "/opt/java/17.al2023/bin/java",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2029-06-30",
+        "block_create": "2029-07-31",
+        "block_update": "2029-08-31"
+      }
+    },
+    {
+      "name": "java11.al2023",
+      "family": "java",
+      "language": "jvm",
+      "exact_version": "11",
+      "interpreter": "/opt/java/11.al2023/bin/java",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2029-06-30",
+        "block_create": "2029-07-31",
+        "block_update": "2029-08-31"
+      }
+    },
+    {
+      "name": "java8.al2023",
+      "family": "java",
+      "language": "jvm",
+      "exact_version": "8",
+      "interpreter": "/opt/java/8.al2023/bin/java",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2029-06-30",
+        "block_create": "2029-07-31",
+        "block_update": "2029-08-31"
+      }
+    },
+    {
+      "name": "java17",
+      "family": "java",
+      "language": "jvm",
+      "exact_version": "17",
+      "interpreter": "/opt/java/17/bin/java",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2027-06-30",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "java11",
+      "family": "java",
+      "language": "jvm",
+      "exact_version": "11",
+      "interpreter": "/opt/java/11/bin/java",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2027-06-30",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "java8.al2",
+      "family": "java",
+      "language": "jvm",
+      "exact_version": "8",
+      "interpreter": "/opt/java/8.al2/bin/java",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2027-06-30",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "dotnet10",
+      "family": "dotnet",
+      "language": "dotnet",
+      "exact_version": "10",
+      "interpreter": "/opt/dotnet/10/dotnet",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2028-11-14",
+        "block_create": "2028-12-14",
+        "block_update": "2029-01-15"
+      }
+    },
+    {
+      "name": "ruby4.0",
+      "family": "ruby",
+      "language": "ruby",
+      "exact_version": "4.0",
+      "interpreter": "/opt/ruby/4.0/bin/ruby",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2029-03-31",
+        "block_create": "2029-04-30",
+        "block_update": "2029-05-31"
+      }
+    },
+    {
+      "name": "ruby3.4",
+      "family": "ruby",
+      "language": "ruby",
+      "exact_version": "3.4",
+      "interpreter": "/opt/ruby/3.4/bin/ruby",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2028-03-31",
+        "block_create": "2028-04-30",
+        "block_update": "2028-05-31"
+      }
+    },
+    {
+      "name": "ruby3.3",
+      "family": "ruby",
+      "language": "ruby",
+      "exact_version": "3.3",
+      "interpreter": "/opt/ruby/3.3/bin/ruby",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2027-03-31",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "provided.al2023",
+      "family": "provided",
+      "language": "os-only",
+      "exact_version": null,
+      "interpreter": null,
+      "exec_mode": "bootstrap",
+      "phase": {
+        "deprecated_at": "2029-06-30",
+        "block_create": "2029-07-31",
+        "block_update": "2029-08-31"
+      }
+    },
+    {
+      "name": "python3.10",
+      "family": "python",
+      "language": "cpython",
+      "exact_version": "3.10",
+      "interpreter": "/opt/python/3.10/bin/python3.10",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2026-10-31",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "python3.9",
+      "family": "python",
+      "language": "cpython",
+      "exact_version": "3.9",
+      "interpreter": "/opt/python/3.9/bin/python3.9",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2025-12-15",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "python3.8",
+      "family": "python",
+      "language": "cpython",
+      "exact_version": "3.8",
+      "interpreter": "/opt/python/3.8/bin/python3.8",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2024-10-14",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "nodejs20.x",
+      "family": "nodejs",
+      "language": "node",
+      "exact_version": "20",
+      "interpreter": "/opt/nodejs/20/bin/node",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2026-04-30",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "nodejs18.x",
+      "family": "nodejs",
+      "language": "node",
+      "exact_version": "18",
+      "interpreter": "/opt/nodejs/18/bin/node",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2025-09-01",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "nodejs16.x",
+      "family": "nodejs",
+      "language": "node",
+      "exact_version": "16",
+      "interpreter": "/opt/nodejs/16/bin/node",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2024-06-12",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "dotnet8",
+      "family": "dotnet",
+      "language": "dotnet",
+      "exact_version": "8",
+      "interpreter": "/opt/dotnet/8/dotnet",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2026-11-10",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "dotnet6",
+      "family": "dotnet",
+      "language": "dotnet",
+      "exact_version": "6",
+      "interpreter": "/opt/dotnet/6/dotnet",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2024-12-20",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "ruby3.2",
+      "family": "ruby",
+      "language": "ruby",
+      "exact_version": "3.2",
+      "interpreter": "/opt/ruby/3.2/bin/ruby",
+      "exec_mode": "in-process-exact",
+      "phase": {
+        "deprecated_at": "2026-03-31",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "provided.al2",
+      "family": "provided",
+      "language": "os-only",
+      "exact_version": null,
+      "interpreter": null,
+      "exec_mode": "bootstrap",
+      "phase": {
+        "deprecated_at": "2026-07-31",
+        "block_create": "2027-07-29",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "go1.x",
+      "family": "provided",
+      "language": "os-only",
+      "exact_version": null,
+      "interpreter": null,
+      "exec_mode": "bootstrap",
+      "phase": {
+        "deprecated_at": "2023-12-15",
+        "block_create": "2024-02-08",
+        "block_update": "2027-08-31"
+      }
+    },
+    {
+      "name": "custom",
+      "family": "custom",
+      "language": "os-only",
+      "exact_version": null,
+      "interpreter": null,
+      "exec_mode": "bootstrap",
+      "phase": {
+        "deprecated_at": null,
+        "block_create": null,
+        "block_update": null
+      }
+    },
+    {
+      "name": "provided",
+      "family": "provided",
+      "language": "os-only",
+      "exact_version": null,
+      "interpreter": null,
+      "exec_mode": "bootstrap",
+      "phase": {
+        "deprecated_at": "2024-01-08",
+        "block_create": "2024-02-08",
+        "block_update": "2027-08-31"
+      }
+    }
+  ]
+}

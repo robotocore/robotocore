@@ -76,7 +76,61 @@ jobs:
             test-quality.json
             lint-project.json
 
+
+  # Full runtime matrix: every manifest runtime row compiles/runs its real
+  # executor, in two sessions:
+  #   pass 1 — source twin (strict degradation trio, create gates)
+  #   pass 2 — the packaged java-and-dotnet image built from THIS checkout
+  #            (java/dotnet rows run inside the image where their toolchains
+  #            live — exactly how a phase lives at runtime for end users).
+  # The row-coverage gate runs last: every manifest row must have asserted
+  # its executing family or the job fails (no silent integration gaps).
+  runtime-matrix:
+    name: "runtime matrix: real executors, every manifest runtime"
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --extra dev
+      # Pass 1 — the source twin built from this checkout. java/dotnet rows
+      # skip on the runner (no JDK/SDK there); python/node/ruby/… rows run.
+      - name: Matrix pass 1 — host (source twin)
+        continue-on-error: true
+        run: uv run pytest tests/runtime_matrix -q --tb=short
+      # Pass 2 — the packaged image built from THIS commit (the same bytes an
+      # end user pulls): java/dotnet/…… rows execute inside the container.
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the packaged image (java-and-dotnet target)
+        run: docker build --target java-and-dotnet -t robotocore:matrix .
+      - name: Start the packaged image
+        run: |
+          docker rm -f robotocore-matrix >/dev/null 2>&1 || true
+          docker run -d --name robotocore-matrix -p 4567:4566 robotocore:matrix
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:4567/_robotocore/health >/dev/null && break
+            sleep 1
+          done
+          curl -sf http://localhost:4567/_robotocore/health > /dev/null
+      - name: Matrix pass 2 — packaged-image session (all rows incl. java/dotnet)
+        continue-on-error: true
+        run: >
+          ROBOTO_TWIN_URL=http://localhost:4567
+          uv run pytest tests/runtime_matrix -q --tb=short
+      - name: Row-coverage gate (every manifest row runs its executor)
+        run: uv run python tests/runtime_matrix/row_coverage.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: runtime-matrix-verdicts
+          path: tests/runtime_matrix/matrix-result.jsonl
+
   # ── Unit test shards (run in parallel, on Python 3.12 + 3.13) ─────────────
+
 
   unit-gateway:
     name: "unit: gateway (${{ matrix.python-version }})"

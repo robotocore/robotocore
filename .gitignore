@@ -51,3 +51,4 @@ ctarget*/
 *.tfstate
 *.tfstate.backup
 differential_report.json
+tests/runtime_matrix/matrix-result.jsonl
