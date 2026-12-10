@@ -840,9 +840,11 @@ impl LambdaHandler {
                 return AwsResponse::error(400, rej.kind, &rej.message);
             }
             *func.runtime.write() = rt;
-        } else if req.params.get("Handler").is_some() || req.params.get("MemorySize").is_some() {
+        } else {
             // No runtime change: a config update that keeps a create/update
-            // blocked runtime is gated at the stored runtime's block dates.
+            // blocked runtime is gated at the stored runtime's block dates
+            // (any configuration field — unconditional when Runtime is not
+            // being moved to a different value).
             if let Err(rej) = runtime_manifest::validate_update_existing(&func.runtime.read()) {
                 return AwsResponse::error(400, rej.kind, &rej.message);
             }
