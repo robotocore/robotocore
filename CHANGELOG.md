@@ -23,6 +23,23 @@ under *Changelog discipline*.
   suites moving from LocalStack only change the URL. A filter matches
   when absent, empty or equal. `Timestamp` uses UTC to whole seconds with
   no timezone suffix. `DELETE` drops one `id` or clears all.
+- **Lambda runtimes move onto a manifest and a full lifecycle gate.**
+  `crates/lambda/runtime_manifest.json` (33 rows, verified against the
+  AWS docs) drives the runtime table via a new `runtime_manifest.rs`,
+  so names, versions and handler shapes stop drifting from prose.
+  `CreateFunction` validates the runtime against the manifest before
+  minting (invalid names answer `InvalidParameterValueException`
+  instead of minting a function the executor can't run) and
+  `UpdateFunctionConfiguration` gates the same way on the merged
+  state. Unknown-runtime functions are never dropped by snapshot
+  round-trips. Two knobs cover the shell: `ROBOTO_LAMBDA_LIFECYCLE`
+  pins update tempo for replay suites, and
+  `ROBOTO_LAMBDA_MISSING_RUNTIME` chooses whether a missing runtime
+  answers the honest "not carried" error. The new
+  `tests/runtime_matrix/` suite runs every manifest row against its
+  real executor (host toolchains + the packaged java-and-dotnet
+  image), and the CI `runtime-matrix` lane fails unless every row is
+  covered.
 - **`ENFORCE_IAM=1` request enforcement is ported to the Rust gateway.**
   The python twin's `gateway/iam_middleware.py` never made the 2.0 port:
   the IAM-enforcement compat suite could only skip (the runtime-config
