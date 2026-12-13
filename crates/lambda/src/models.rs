@@ -455,6 +455,9 @@ pub struct LambdaState {
     pub provisioned: ProvisionedMap,
     pub code_signing_configs: Arc<RwLock<HashMap<String, Arc<CodeSigningConfig>>>>,
     pub layer_permissions: LayerPermissionMap,
+    /// Functions restored from a snapshot whose runtime name the current
+    /// manifest does not know. Restore never drops them; count for health.
+    pub degraded_restored: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
 
 /// Alias table keyed by (function name, alias name).
@@ -477,7 +480,15 @@ impl LambdaState {
             provisioned: Arc::new(RwLock::new(HashMap::new())),
             code_signing_configs: Arc::new(RwLock::new(HashMap::new())),
             layer_permissions: Arc::new(RwLock::new(HashMap::new())),
+            degraded_restored: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         }
+    }
+
+    /// Unknown-runtime functions restored from a snapshot (restore keeps
+    /// them; the count is health-signal, not an eviction).
+    pub fn degraded_restored_count(&self) -> usize {
+        self.degraded_restored
+            .load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Name-only form of a name / ARN expression (strips arn prefix and

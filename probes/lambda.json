@@ -1,10 +1,10 @@
 {
   "service": "lambda",
-  "generated_at": "2026-11-12T01:31:10.406244+00:00",
+  "generated_at": "2026-12-10T22:22:18.286222+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/lambda.rs": "absent",
     "rotocore/src/services/lambda/": "absent",
-    "crates/lambda/src/": "bc1c9c2e950afcb952df690fa7ff555479e461ec2a776c3dc2af128fd5696746"
+    "crates/lambda/src/": "3916053fbf3276b1f37a14becead9673c7dac057358e7c8f72100c38c8b94326"
   },
   "endpoint": "http://localhost:4566",
   "counts": {
@@ -53,7 +53,7 @@
     {
       "operation": "CreateFunction",
       "status": "working",
-      "message": "implemented via required-only (ValidationException)"
+      "message": "implemented via required-only (InvalidParameterValueException)"
     },
     {
       "operation": "CreateFunctionUrlConfig",

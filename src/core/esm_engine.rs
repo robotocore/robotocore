@@ -1603,14 +1603,16 @@ mod tests {
             ));
         }
 
-        // Permanently failing consumer: an unknown runtime + non-empty code
-        // never spawns anything (execute answers Runtime.InvalidRuntime).
+        // Permanently failing consumer: create rejects unknown runtime names
+        // in the manifested world (AWS parity), so the failing-executor state
+        // is built the way snapshot replay reaches it — a valid create, then
+        // a direct post-create runtime mutation.
         native.lambda.handle(lambda::AwsRequest {
             service: "lambda".into(),
             operation: "CreateFunction".into(),
             account: acct,
             region: "us-east-1".into(),
-            params: json!({"FunctionName": "park-fn", "Runtime": "bogus99",
+            params: json!({"FunctionName": "park-fn", "Runtime": "python3.13",
                            "Handler": "index.handler",
                            "Code": {"ZipFile": "UEsFBgAAAAAAAAAAAAAAAAAAAAAAAA=="}}),
             body: Bytes::new(),
@@ -1619,6 +1621,23 @@ mod tests {
             query_string: String::new(),
             headers: std::collections::HashMap::new(),
         });
+        // The manifested create gate rejects unknown runtime names, so the
+        // asserted failing-executor state is reached the way snapshot replay
+        // reaches it: a valid create, then a direct post-create runtime
+        // mutation to the unknown name.
+        {
+            let st = native.lambda.state_for(acct, "us-east-1");
+            let mut functions = st.functions.write();
+            if let Some(entry) = functions.get_mut("park-fn") {
+                if let Some(lf) = &entry.latest {
+                    *lf.runtime.write() = "bogus99".to_string();
+                }
+                for lf in &entry.versions {
+                    *lf.runtime.write() = "bogus99".to_string();
+                }
+            }
+            drop(functions);
+        }
         native.lambda.handle(lambda::AwsRequest {
             service: "lambda".into(),
             operation: "CreateEventSourceMapping".into(),

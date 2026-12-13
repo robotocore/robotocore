@@ -142,16 +142,37 @@ impl LambdaState {
     pub fn restore_json(&self, v: &Value) {
         let empty = serde_json::Map::new();
 
+        // Restore never drops functions: anything
+        // that parses is kept; a runtime name the current manifest does not
+        // know counts toward the degraded total and invokes through the
+        // degradation path.
         let mut functions: HashMap<String, FunctionEntry> = HashMap::new();
+        let mut degraded = 0usize;
         for (name, f) in v
             .get("functions")
             .and_then(Value::as_object)
             .unwrap_or(&empty)
         {
             if let Ok(fe) = serde_json::from_value::<FunctionEntry>(f.clone()) {
+                let runtime = fe
+                    .latest
+                    .as_ref()
+                    .map(|lf| lf.runtime.read().clone())
+                    .unwrap_or_default();
+                if crate::runtime_manifest::find(&runtime).is_none() {
+                    degraded += 1;
+                } else if let Some(version_entry) = fe.versions.first() {
+                    if crate::runtime_manifest::find(&version_entry.runtime.read().clone())
+                        .is_none()
+                    {
+                        degraded += 1;
+                    }
+                }
                 functions.insert(name.clone(), fe);
             }
         }
+        self.degraded_restored
+            .store(degraded, std::sync::atomic::Ordering::Relaxed);
         *self.functions.write() = functions;
 
         let mut aliases: HashMap<(String, String), Arc<LambdaAlias>> = HashMap::new();
@@ -321,5 +342,45 @@ mod tests {
 
         // Cleanup: do not leak state into other tests in this process.
         st.functions.write().clear();
+    }
+    #[test]
+    fn restore_never_drops_and_counts_unknown_runtime() {
+        let handler = LambdaHandler::new();
+        let st = handler.state_for(424242424242, "us-restore-1");
+
+        // A valid function (python3.13 is in the manifest) and one whose
+        // runtime the current manifest has never served.
+        let good = std::sync::Arc::new(crate::models::LambdaFunction::new(
+            424242424242,
+            "us-east-1",
+            "good".to_string(),
+        ));
+        *good.runtime.write() = "python3.13".to_string();
+        let bogus = std::sync::Arc::new(crate::models::LambdaFunction::new(
+            424242424242,
+            "us-east-1",
+            "bogus".to_string(),
+        ));
+        *bogus.runtime.write() = "python3.99".to_string();
+
+        let mut fns = serde_json::Map::new();
+        for (fname, lf) in [("good", good), ("bogus", bogus)] {
+            let entry = FunctionEntry {
+                latest: Some(std::sync::Arc::clone(&lf)),
+                versions: vec![std::sync::Arc::clone(&lf)],
+            };
+            fns.insert(
+                fname.to_string(),
+                serde_json::to_value(&entry).expect("FunctionEntry serializable"),
+            );
+        }
+        let snap = serde_json::json!({ "functions": fns });
+
+        st.restore_json(&snap);
+
+        // Restore never drops: both objects are present, bogus included.
+        assert_eq!(st.functions.read().len(), 2);
+        // Exactly one of them counts as degraded (unknown runtime name).
+        assert_eq!(st.degraded_restored_count(), 1);
     }
 }
