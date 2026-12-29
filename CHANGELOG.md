@@ -11,6 +11,24 @@ under *Changelog discipline*.
 
 ### Added
 
+- **Step Functions runs `aws-sdk:<service>:<action>` and `batch:submitJob.sync`
+  Task states.** Executions that started with an SDK service integration
+  used to fail on the first Task ("Unknown SDK integration"). A Task whose
+  `Resource` is `arn:aws:states:::aws-sdk:<service>:<action>` now calls the
+  emulator's own handler for `s3` (`getObject`, `putObject`, `headObject`,
+  `deleteObject`), `cloudwatch`, `batch` and `sfn`, with PascalCase
+  parameters and results, and a service failure raises the
+  `<Service>.<Code>Exception` error a `Catch` matches on
+  (`S3.NoSuchKeyException`). `batch:submitJob.sync` submits the job and polls
+  `DescribeJobs` until it is `SUCCEEDED` (the job description is the output)
+  or `FAILED` (`States.TaskFailed`). `TimeoutSeconds` / `TimeoutSecondsPath`
+  raise `States.Timeout`, and intrinsic functions (`States.Format`,
+  `States.StringToJson`, `States.Array*`, `States.Hash`, ...) evaluate in
+  `Parameters` / `ResultSelector` instead of resolving to null. Two
+  interpreter fixes ride along: `ResultPath` merges into the state's input
+  rather than the `Parameters` payload (so `ResultPath: null` passes the
+  original input on), and a state with `End: true` follows a matching
+  `Catch`'s `Next`.
 - **`/_robotocore/ses/messages` lets tests inspect and delete sent SES email.**
   The python twin's `/_robotocore/ses/messages` never made the 2.0 port,
   and the SES backend kept only a sent counter, so tests had no way to

@@ -3,10 +3,12 @@
 
 pub mod asl;
 pub mod handler;
+pub mod intrinsics;
 pub mod jsonata;
 pub mod jsonpath;
 pub mod models;
 pub mod protocol;
+pub mod sdk;
 pub mod snapshot;
 
 pub use protocol::{AwsRequest, AwsResponse};

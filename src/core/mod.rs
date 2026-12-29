@@ -21,6 +21,7 @@ pub mod runtime_config;
 pub mod server;
 pub mod service_registry;
 pub mod services;
+pub mod sfn_sdk;
 pub mod spec;
 pub mod state;
 
