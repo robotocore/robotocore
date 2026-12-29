@@ -19,7 +19,7 @@ hex = "0.4"
 base64 = "0.23"
 # AppRegistry's CFN_STACK recognizer (verbatim moto regex translation).
 regex = "1.10"
-parking_lot = "0.12"
+parking_lot = "0.13"
 once_cell = "1.19"
 urlencoding = "2.1"
 # CloudFront rest-xml request parsing (shares the workspace's 0.31 pin).

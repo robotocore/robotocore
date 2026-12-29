@@ -548,12 +548,17 @@ impl StepfunctionsHandler {
                 );
             }
         }
+        // One clock read per execution: the response must carry the same
+        // startDate the record stores, or a millisecond boundary between
+        // the two now_f() calls makes the idempotent re-run answer a
+        // different date than StartExecution did.
+        let start_date = asl::now_f();
         let exec = Arc::new(Execution {
             arn: exec_arn.clone(),
             name: exec_name,
             sm_arn: sm_arn.clone(),
             input: input.clone(),
-            start_date: asl::now_f(),
+            start_date,
             status: RwLock::new("RUNNING".to_string()),
             stop_date: RwLock::new(None),
             output: RwLock::new(None),
@@ -568,7 +573,7 @@ impl StepfunctionsHandler {
         asl::run_on_thread(exec, machine.definition_string());
         AwsResponse::json(
             200,
-            json!({ "executionArn": exec_arn, "startDate": asl::now_f() }),
+            json!({ "executionArn": exec_arn, "startDate": start_date }),
         )
     }
 
@@ -718,8 +723,10 @@ impl StepfunctionsHandler {
         let state = self.get_state(req.account, &req.region);
         match state.get_execution(&exec_arn) {
             Some(exec) => {
+                // One clock read per stop: the response carries the same
+                // stopDate the record stores.
+                let now = asl::now_f();
                 if exec.is_running() {
-                    let now = asl::now_f();
                     *exec.stop_date.write() = Some(now);
                     *exec.status.write() = "ABORTED".to_string();
                     if let Some(err) = req.params.get("error").and_then(|v| v.as_str()) {
@@ -729,7 +736,7 @@ impl StepfunctionsHandler {
                         *exec.cause.write() = Some(cause.to_string());
                     }
                 }
-                AwsResponse::json(200, json!({ "stopDate": asl::now_f() }))
+                AwsResponse::json(200, json!({ "stopDate": now }))
             }
             None => AwsResponse::error(
                 400,

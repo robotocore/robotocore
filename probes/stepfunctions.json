@@ -1,12 +1,12 @@
 {
   "service": "stepfunctions",
-  "generated_at": "2026-12-04T10:27:36.398764+00:00",
+  "generated_at": "2026-12-29T17:14:31.605874+00:00",
   "impl_fingerprint": {
     "rotocore/src/services/stepfunctions.rs": "absent",
     "rotocore/src/services/stepfunctions/": "absent",
-    "crates/stepfunctions/src/": "19f5692edaa6cd8527c1c5395b1f48582123f1ff4c2a01fbd1e8a7a1506170bc"
+    "crates/stepfunctions/src/": "218a62faab488f56007a729e5868a225dada91a8a0c9720fa4ad9c1a29b47816"
   },
-  "endpoint": "http://localhost:4566",
+  "endpoint": "http://127.0.0.1:4572",
   "counts": {
     "working": 37,
     "needs_params": 0,
@@ -138,17 +138,17 @@
     {
       "operation": "SendTaskFailure",
       "status": "working",
-      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)"
+      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-7568)"
     },
     {
       "operation": "SendTaskHeartbeat",
       "status": "working",
-      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)"
+      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-7568)"
     },
     {
       "operation": "SendTaskSuccess",
       "status": "working",
-      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)"
+      "message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-7568)"
     },
     {
       "operation": "StartExecution",
