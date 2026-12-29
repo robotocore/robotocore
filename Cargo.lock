@@ -2104,6 +2104,8 @@ dependencies = [
  "parking_lot 0.13.0",
  "serde",
  "serde_json",
+ "sha1",
+ "sha2 0.11.3",
  "sns",
  "sqs",
  "uuid",

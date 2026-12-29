@@ -66038,7 +66038,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "implemented via required-only (ValidationException)",
+    "probe_message": "implemented via required-only (InvalidParameterValueException)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -106790,7 +106790,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (NotFound: Topic arn:aws:sns:us-east-1:123456789012:thing/probe-test no)",
+    "probe_message": "implemented (InvalidParameter)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109942,7 +109942,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)",
+    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-2288)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109953,7 +109953,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)",
+    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-2288)",
     "probe_status": "working",
     "screens": {
      "probe": true,
@@ -109964,7 +109964,7 @@
     "absence": null,
     "bucket": "working",
     "conformance": null,
-    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-1347)",
+    "probe_message": "likely implemented (TaskDoesNotExist: Task token not found: probe-token-2288)",
     "probe_status": "working",
     "screens": {
      "probe": true,

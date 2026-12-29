@@ -18,6 +18,7 @@ use parking_lot::Mutex;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Instant;
 
 /// AWS ends an execution once its event history reaches this size; a
 /// self-referential Next cycle otherwise runs forever emitting events.
@@ -228,19 +229,22 @@ fn result_path_spec(obj: &Map<String, Value>) -> Option<&str> {
 
 /// Apply a Parameters template exactly like era `_resolve_parameters`:
 /// `key.$` entries resolve their value against `input` — `States.*`
-/// prefixed strings are intrinsic function calls (the era routes them to
-/// `evaluate_intrinsic`; unresolved here, they stay null), `$$` references
-/// resolve against the Context Object (top-level only: nested recursion
-/// carries no context, like the era), `$.`-paths resolve against the state
-/// input, and any other string is a literal value. Non-string `.$` values
-/// pass through untouched; nested objects and lists of objects recurse
-/// (also without the context).
-fn eval_parameters(params: &Map<String, Value>, input: &Value, context: Option<&Value>) -> Value {
+/// prefixed strings are intrinsic function calls (see `crate::intrinsics`;
+/// a bad call is a `States.Runtime` error), `$$` references resolve against
+/// the Context Object, `$.`-paths resolve against the state input, and any
+/// other string is a literal value. Non-string `.$` values pass through
+/// untouched; nested objects and lists of objects recurse with the same
+/// input and context.
+fn eval_parameters(
+    params: &Map<String, Value>,
+    input: &Value,
+    context: Option<&Value>,
+) -> Result<Value, FlowError> {
     let mut out = Map::new();
     for (k, v) in params {
         if let Some(expr) = k.strip_suffix(".$") {
             let resolved = match v {
-                Value::String(s) => evaluate_param_ref(s, input, context),
+                Value::String(s) => evaluate_param_ref(s, input, context)?,
                 // Era: `else: result[real_key] = value` (non-string passes
                 // through as-is).
                 other => other.clone(),
@@ -254,38 +258,42 @@ fn eval_parameters(params: &Map<String, Value>, input: &Value, context: Option<&
                         items
                             .iter()
                             .map(|item| match item {
-                                Value::Object(o) => eval_parameters(o, input, None),
-                                other => other.clone(),
+                                Value::Object(o) => eval_parameters(o, input, context),
+                                other => Ok(other.clone()),
                             })
-                            .collect(),
+                            .collect::<Result<_, _>>()?,
                     ),
-                    Value::Object(o) => eval_parameters(o, input, None),
+                    Value::Object(o) => eval_parameters(o, input, context)?,
                     other => other.clone(),
                 },
             );
         }
     }
-    Value::Object(out)
+    Ok(Value::Object(out))
 }
 
 /// One dynamic `key.$` value from era `_resolve_parameters`.
-fn evaluate_param_ref(value: &str, input: &Value, context: Option<&Value>) -> Value {
+fn evaluate_param_ref(
+    value: &str,
+    input: &Value,
+    context: Option<&Value>,
+) -> Result<Value, FlowError> {
     if value.starts_with("States.") {
-        // Era: `result[real_key] = evaluate_intrinsic(value, input_data)`.
-        // Intrinsic evaluation is not part of this lane's findings — an
-        // unevaluated intrinsic expression resolves to null.
-        Value::Null
+        // Intrinsic function call; a malformed call or bad argument is a
+        // `States.Runtime` failure like the real service.
+        crate::intrinsics::evaluate(value, input, context)
+            .map_err(|msg| FlowError::new("States.Runtime", msg))
     } else if let Some(rest) = value.strip_prefix("$$") {
         // Context Object reference, resolved against the built context when
-        // one is in scope (era passes it only at the top call level).
-        match context {
+        // one is in scope.
+        Ok(match context {
             Some(ctx) => resolve_json_path(&format!("${rest}"), ctx).unwrap_or(Value::Null),
             None => Value::Null,
-        }
+        })
     } else if value.starts_with("$") {
-        resolve_json_path(value, input).unwrap_or(Value::Null)
+        Ok(resolve_json_path(value, input).unwrap_or(Value::Null))
     } else {
-        json!(value)
+        Ok(json!(value))
     }
 }
 
@@ -675,7 +683,12 @@ fn invoke_lambda_resource(
 /// long-standing behaviour of completing with the state input until the
 /// SendTask* API wakes the engine — the waiting half of the callback
 /// pattern is outside this lane's findings.
-fn dispatch_task(ctx: &Ctx, resource: &str, input: &Value) -> Result<Value, FlowError> {
+fn dispatch_task(
+    ctx: &Ctx,
+    resource: &str,
+    input: &Value,
+    deadline: Option<Instant>,
+) -> Result<Value, FlowError> {
     const CALLBACK_SUFFIX: &str = ".waitForTaskCallback";
     let is_callback = resource.ends_with(CALLBACK_SUFFIX);
     let resource = resource.trim_end_matches(CALLBACK_SUFFIX);
@@ -698,6 +711,16 @@ fn dispatch_task(ctx: &Ctx, resource: &str, input: &Value) -> Result<Value, Flow
             format!("Unknown Task resource: {resource}"),
         ));
     };
+    // `aws-sdk:<service>:<action>`: any registered service's API action.
+    if let Some(sdk_resource) = service_resource.strip_prefix("aws-sdk:") {
+        let Some((service, action)) = sdk_resource.split_once(':') else {
+            return Err(FlowError::new(
+                "States.TaskFailed",
+                format!("Unknown SDK integration: {sdk_resource}"),
+            ));
+        };
+        return dispatch_aws_sdk(ctx, service, action, input);
+    }
     let (service, action) = match service_resource.split_once(':') {
         Some((s, a)) => (s, a),
         None => {
@@ -722,11 +745,130 @@ fn dispatch_task(ctx: &Ctx, resource: &str, input: &Value) -> Result<Value, Flow
             invoke_lambda_resource(fn_arn, payload, payload)
         }
         ("states", "startExecution") => dispatch_states_start_execution(ctx, input),
+        // Optimized Batch integration: `submitJob` answers the job handle;
+        // `.sync` (and `.sync:2`) also waits for the job's terminal state.
+        ("batch", "submitJob") => dispatch_aws_sdk(ctx, "batch", "submitJob", input),
+        ("batch", "submitJob.sync" | "submitJob.sync:2") => {
+            dispatch_batch_submit_job_sync(ctx, input, deadline)
+        }
         _ => Err(FlowError::new(
             "States.TaskFailed",
             format!("Unknown SDK integration: {service}:{action}"),
         )),
     }
+}
+
+/// One SDK call through the registered service invoker (`crate::sdk`); a
+/// service failure becomes the `<Service>.<Code>Exception` error a Catch
+/// matches on.
+fn dispatch_aws_sdk(
+    ctx: &Ctx,
+    service: &str,
+    action: &str,
+    input: &Value,
+) -> Result<Value, FlowError> {
+    let (account, region) = flow_scope(ctx);
+    let call = crate::sdk::SdkCall {
+        service: service.to_string(),
+        action: action.to_string(),
+        account,
+        region,
+        params: input.clone(),
+    };
+    match crate::sdk::invoke(&call) {
+        None => Err(FlowError::new(
+            "States.TaskFailed",
+            format!("Unknown SDK integration: {service}:{action}"),
+        )),
+        Some(Ok(out)) => Ok(out),
+        Some(Err(e)) => Err(FlowError::new(
+            &crate::sdk::error_name(service, &e.code),
+            e.message,
+        )),
+    }
+}
+
+/// How often `.sync` integrations re-read the job they wait on.
+const SYNC_POLL_INTERVAL: f64 = 0.1;
+
+/// `batch:submitJob.sync`: submit, then poll DescribeJobs until the job is
+/// SUCCEEDED (its description is the output) or FAILED (`States.TaskFailed`
+/// carrying the description as the cause). Gives up with `States.Timeout`
+/// once the state's TimeoutSeconds deadline passes, and stops quietly when
+/// the execution is aborted.
+fn dispatch_batch_submit_job_sync(
+    ctx: &Ctx,
+    input: &Value,
+    deadline: Option<Instant>,
+) -> Result<Value, FlowError> {
+    let submitted = dispatch_aws_sdk(ctx, "batch", "submitJob", input)?;
+    let job_id = submitted
+        .get("JobId")
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .to_string();
+    loop {
+        let described =
+            dispatch_aws_sdk(ctx, "batch", "describeJobs", &json!({ "Jobs": [job_id] }))?;
+        let job = described
+            .get("Jobs")
+            .and_then(|j| j.get(0))
+            .cloned()
+            .ok_or_else(|| {
+                FlowError::new("Batch.ClientException", format!("Job not found: {job_id}"))
+            })?;
+        match job.get("Status").and_then(|s| s.as_str()) {
+            Some("SUCCEEDED") => return Ok(job),
+            Some("FAILED") => {
+                return Err(FlowError::new("States.TaskFailed", job.to_string()));
+            }
+            _ => {}
+        }
+        if ctx.exec.is_aborted() {
+            return Ok(job);
+        }
+        if deadline.is_some_and(|d| Instant::now() >= d) {
+            return Err(FlowError::new(
+                "States.Timeout",
+                format!("Batch job {job_id} did not finish before the state timed out"),
+            ));
+        }
+        sleep_with_abort(&ctx.exec, SYNC_POLL_INTERVAL);
+    }
+}
+
+/// The deadline implied by a Task state's `TimeoutSeconds` (or, for JSONPath
+/// states, `TimeoutSecondsPath` resolved against the state input).
+fn task_deadline(obj: &Map<String, Value>, input: &Value) -> Option<Instant> {
+    let secs = match obj.get("TimeoutSeconds") {
+        Some(v) => v.as_f64(),
+        None => obj
+            .get("TimeoutSecondsPath")
+            .and_then(|p| p.as_str())
+            .and_then(|p| resolve_json_path(p, input))
+            .and_then(|v| v.as_f64()),
+    }?;
+    (secs > 0.0).then(|| Instant::now() + std::time::Duration::from_secs_f64(secs))
+}
+
+/// Run the Task's integration under its deadline. Polling integrations stop
+/// at the deadline themselves; one that returns after it is a timeout too.
+fn run_task(
+    ctx: &Ctx,
+    obj: &Map<String, Value>,
+    resource: &str,
+    input: &Value,
+    timeout_input: &Value,
+) -> Result<Value, FlowError> {
+    let deadline = task_deadline(obj, timeout_input);
+    let out = dispatch_task(ctx, resource, input, deadline)?;
+    if deadline.is_some_and(|d| Instant::now() > d) {
+        return Err(FlowError::new(
+            "States.Timeout",
+            format!("The task did not complete within its TimeoutSeconds: {resource}"),
+        ));
+    }
+    Ok(out)
 }
 
 /// (account, region) of the flow's execution, parsed from the state machine
@@ -1266,27 +1408,28 @@ fn apply_input_path(data: &Value, path: Option<&Value>) -> Value {
 /// Era `_execute_state` result tail for the states that produce a result
 /// (Task, Wait, Parallel, Map, Pass): ResultSelector resolves the result
 /// against itself, ResultPath then merges it into the result base — the
-/// flowing state input `data`, or the preprocessed input when InputPath was
-/// null — and OutputPath slices the merged output.
+/// flowing state input `data`, or `{}` when InputPath was null — and
+/// OutputPath slices the merged output. `path_input` is the input after
+/// InputPath but before Parameters.
 fn postprocess_output(
     obj: &Map<String, Value>,
     data: &Value,
-    effective: &Value,
+    path_input: &Value,
     result: Value,
-) -> Value {
+) -> Result<Value, FlowError> {
     let result = match obj.get("ResultSelector") {
-        Some(Value::Object(rs)) => eval_parameters(rs, &result, None),
+        Some(Value::Object(rs)) => eval_parameters(rs, &result, None)?,
         _ => result,
     };
-    // Era: `result_base = effective_input if state_def.get("InputPath") is
-    // None else data` — with the key absent, `effective_input` is `data`
-    // anyway (the default InputPath is "$").
+    // The base is the state's input, never the Parameters-built payload:
+    // `ResultPath: null` must hand the original input on, and a ResultPath
+    // like `$.result` must keep the fields Parameters did not mention.
     let base = match obj.get("InputPath") {
-        None | Some(Value::Null) => effective,
-        Some(_) => data,
+        Some(Value::Null) => path_input,
+        _ => data,
     };
     let out = apply_result_path(result_path_spec(obj), base, result);
-    apply_output_path(obj.get("OutputPath"), out)
+    Ok(apply_output_path(obj.get("OutputPath"), out))
 }
 
 /// Run one state-graph flow; returns the flow output value.
@@ -1353,11 +1496,13 @@ pub fn run_flow(
 
         ctx.emit_exited(&state_type, &name, &output);
 
-        if obj.get("End").and_then(|v| v.as_bool()).unwrap_or(false) || next_state.is_none() {
+        // A state ends the flow when it names no successor. (`End: true`
+        // alongside a Catch is valid: the catcher's `Next` still wins.)
+        let Some(next) = next_state else {
             return Ok(output);
-        }
+        };
         data = output;
-        current = next_state.expect("next_state checked above");
+        current = next;
     }
 }
 
@@ -1385,13 +1530,16 @@ fn execute_state(
     // Input pre-processing (era `_execute_state` head), applied to every
     // state type: InputPath slices the flowing data, then Parameters
     // builds the effective input with the Context Object in scope.
-    let effective = apply_input_path(data, obj.get("InputPath"));
+    // `path_input` (InputPath applied, Parameters not) is also the base a
+    // ResultPath merges into and the scope of TimeoutSecondsPath: Parameters
+    // shapes what the integration receives, never what the state passes on.
+    let path_input = apply_input_path(data, obj.get("InputPath"));
     let effective = match obj.get("Parameters") {
         Some(Value::Object(params)) => {
             let context = build_context(name, ctx);
-            eval_parameters(params, &effective, Some(&context))
+            eval_parameters(params, &path_input, Some(&context))?
         }
-        _ => effective,
+        _ => path_input.clone(),
     };
 
     match state_type {
@@ -1413,7 +1561,7 @@ fn execute_state(
                 return Ok((effective, None));
             }
             // Era Wait: `result = effective_input` flows through the tail.
-            let output = postprocess_output(obj, data, &effective, effective.clone());
+            let output = postprocess_output(obj, data, &path_input, effective.clone())?;
             Ok((output, next_state))
         }
         "Choice" => {
@@ -1451,7 +1599,7 @@ fn execute_state(
                     outputs.push(out);
                 }
             }
-            let output = postprocess_output(obj, data, &effective, Value::Array(outputs));
+            let output = postprocess_output(obj, data, &path_input, Value::Array(outputs))?;
             Ok((output, next_state))
         }
         "Map" => {
@@ -1477,7 +1625,7 @@ fn execute_state(
                     outputs.push(out);
                 }
             }
-            let output = postprocess_output(obj, data, &effective, Value::Array(outputs));
+            let output = postprocess_output(obj, data, &path_input, Value::Array(outputs))?;
             Ok((output, next_state))
         }
         "Task" => {
@@ -1490,8 +1638,8 @@ fn execute_state(
                 .and_then(|r| r.as_str())
                 .unwrap_or_default()
                 .to_string();
-            let raw_out = dispatch_task(ctx, &resource, &effective)?;
-            let output = postprocess_output(obj, data, &effective, raw_out);
+            let raw_out = run_task(ctx, obj, &resource, &effective, &path_input)?;
+            let output = postprocess_output(obj, data, &path_input, raw_out)?;
             Ok((output, next_state))
         }
         // "Pass" and anything unrecognised passes through.
@@ -1501,7 +1649,7 @@ fn execute_state(
                 None => effective.clone(),
             };
             Ok((
-                postprocess_output(obj, data, &effective, result),
+                postprocess_output(obj, data, &path_input, result)?,
                 next_state,
             ))
         }
@@ -1719,7 +1867,7 @@ fn execute_jsonata_state(
                 Some(args) => jsonata::eval_template(args, &states_any).map_err(jsonata_err)?,
                 None => data.clone(),
             };
-            let raw_out = dispatch_task(ctx, &resource, &effective)?;
+            let raw_out = run_task(ctx, obj, &resource, &effective, data)?;
             let output = match obj.get("Output") {
                 Some(_) => jsonata_output(obj, data, Some(&raw_out), &context, name)?,
                 None => raw_out,
@@ -2942,9 +3090,7 @@ mod tests {
                 "obj": {"k": "v"},
                 "num": 42,
                 "pathVal": 7,
-                // Intrinsic evaluation is not part of this lane's findings;
-                // unresolved expressions stay null (their previous behavior).
-                "intrinsic": Value::Null,
+                "intrinsic": "x",
             })
         );
     }
@@ -4167,6 +4313,255 @@ mod tests {
             out["why"],
             json!("Function not found: arn:aws:lambda:us-east-1:123456789012:function:missing"),
             "got {out}"
+        );
+    }
+
+    // ---- aws-sdk integrations, `.sync`, TimeoutSeconds, intrinsics ----
+
+    /// Stand-ins for the gateway-registered service invokers, so the
+    /// interpreter is exercised without the service crates.
+    mod sdk_fakes {
+        use crate::sdk::{register_invoker, SdkCall, SdkError};
+        use parking_lot::Mutex;
+        use serde_json::{json, Value};
+        use std::collections::HashMap;
+        use std::sync::{Arc, Once};
+
+        pub static METRICS: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+        static POLLS: Mutex<Option<HashMap<String, u32>>> = Mutex::new(None);
+
+        pub fn register() {
+            static ONCE: Once = Once::new();
+            ONCE.call_once(|| {
+                register_invoker(
+                    "s3",
+                    Arc::new(|call: &SdkCall| match call.action.as_str() {
+                        "getObject" if call.params["Key"] == json!("config.json") => {
+                            Ok(json!({"Body": "{\"size\": 5}", "ContentLength": 11}))
+                        }
+                        "getObject" => Err(SdkError::new("NoSuchKey", "The specified key does not exist.")),
+                        other => Err(SdkError::new("UnknownOperation", other)),
+                    }),
+                );
+                register_invoker(
+                    "cloudwatch",
+                    Arc::new(|call: &SdkCall| {
+                        METRICS.lock().push(call.params.clone());
+                        Ok(json!({}))
+                    }),
+                );
+                // Jobs named `ok-*` succeed on the second poll, `bad-*` fail,
+                // `stuck-*` never leave RUNNING.
+                register_invoker(
+                    "batch",
+                    Arc::new(|call: &SdkCall| match call.action.as_str() {
+                        "submitJob" => {
+                            let name = call.params["JobName"].as_str().unwrap_or_default();
+                            Ok(json!({"JobId": name, "JobName": name, "JobArn": format!("arn:job/{name}")}))
+                        }
+                        "describeJobs" => {
+                            let id = call.params["Jobs"][0].as_str().unwrap_or_default().to_string();
+                            let mut polls = POLLS.lock();
+                            let n = polls.get_or_insert_with(HashMap::new).entry(id.clone()).or_insert(0);
+                            *n += 1;
+                            let status = if id.starts_with("stuck-") || *n < 2 {
+                                "RUNNING"
+                            } else if id.starts_with("bad-") {
+                                "FAILED"
+                            } else {
+                                "SUCCEEDED"
+                            };
+                            Ok(json!({"Jobs": [{"JobId": id, "JobName": id, "Status": status}]}))
+                        }
+                        other => Err(SdkError::new("ClientException", other)),
+                    }),
+                );
+            });
+        }
+    }
+
+    /// S3 read -> Choice -> Batch .sync -> putMetricData -> Succeed.
+    fn pipeline(job: &str) -> Value {
+        json!({
+            "StartAt": "ReadConfig",
+            "States": {
+                "ReadConfig": {
+                    "Type": "Task",
+                    "Resource": "arn:aws:states:::aws-sdk:s3:getObject",
+                    "Parameters": {"Bucket.$": "$.bucket", "Key": "config.json"},
+                    "ResultSelector": {"config.$": "States.StringToJson($.Body)"},
+                    "ResultPath": "$.read",
+                    "Next": "Big?",
+                },
+                "Big?": {
+                    "Type": "Choice",
+                    "Choices": [{"Variable": "$.read.config.size", "NumericGreaterThan": 3, "Next": "Crunch"}],
+                    "Default": "Done",
+                },
+                "Crunch": {
+                    "Type": "Task",
+                    "Resource": "arn:aws:states:::batch:submitJob.sync",
+                    "Parameters": {
+                        "JobName": job,
+                        "JobQueue": "q",
+                        "JobDefinition": "jd",
+                        "Parameters": {"size.$": "States.Format('{}', $.read.config.size)"},
+                    },
+                    "TimeoutSeconds": 5,
+                    "ResultSelector": {"status.$": "$.Status"},
+                    "ResultPath": "$.job",
+                    "Retry": [{"ErrorEquals": ["States.Timeout"], "MaxAttempts": 0}],
+                    "Catch": [{"ErrorEquals": ["States.TaskFailed"], "ResultPath": "$.failure", "Next": "Report"}],
+                    "Next": "Report",
+                },
+                "Report": {
+                    "Type": "Task",
+                    "Resource": "arn:aws:states:::aws-sdk:cloudwatch:putMetricData",
+                    "Parameters": {
+                        "Namespace": "Pipeline",
+                        "MetricData": [{"MetricName": "Runs", "Value": 1}],
+                    },
+                    "ResultPath": null,
+                    "Next": "Done",
+                },
+                "Done": {"Type": "Succeed"},
+            }
+        })
+    }
+
+    #[test]
+    fn test_sdk_pipeline_reads_s3_runs_batch_sync_and_reports() {
+        sdk_fakes::register();
+        let out = run(&pipeline("ok-pipeline"), json!({"bucket": "b"})).expect("pipeline succeeds");
+        assert_eq!(out["read"]["config"], json!({"size": 5}), "got {out}");
+        assert_eq!(out["job"], json!({"status": "SUCCEEDED"}), "got {out}");
+        assert!(sdk_fakes::METRICS
+            .lock()
+            .iter()
+            .any(|m| m["Namespace"] == json!("Pipeline")));
+    }
+
+    #[test]
+    fn test_sdk_batch_sync_failure_is_caught_as_task_failed() {
+        sdk_fakes::register();
+        let out = run(&pipeline("bad-pipeline"), json!({"bucket": "b"}))
+            .expect("the Catch routes the failure on");
+        assert_eq!(
+            out["failure"]["Error"],
+            json!("States.TaskFailed"),
+            "got {out}"
+        );
+        let cause: Value = serde_json::from_str(out["failure"]["Cause"].as_str().unwrap()).unwrap();
+        assert_eq!(cause["Status"], json!("FAILED"), "got {out}");
+        assert!(
+            out.get("job").is_none(),
+            "a caught failure leaves no result: {out}"
+        );
+    }
+
+    #[test]
+    fn test_sdk_service_error_is_named_service_dot_exception() {
+        sdk_fakes::register();
+        let def = json!({
+            "StartAt": "Read",
+            "States": {
+                "Read": {
+                    "Type": "Task",
+                    "Resource": "arn:aws:states:::aws-sdk:s3:getObject",
+                    "Parameters": {"Bucket": "b", "Key": "missing"},
+                    "Catch": [{"ErrorEquals": ["S3.NoSuchKeyException"], "Next": "Fallback"}],
+                    "End": true,
+                },
+                "Fallback": {"Type": "Pass", "Result": "recovered", "End": true},
+            }
+        });
+        assert_eq!(run(&def, json!({})).unwrap(), json!("recovered"));
+        // Without the catcher the error escapes under that name.
+        let def = json!({
+            "StartAt": "Read",
+            "States": {"Read": {
+                "Type": "Task",
+                "Resource": "arn:aws:states:::aws-sdk:s3:getObject",
+                "Parameters": {"Bucket": "b", "Key": "missing"},
+                "End": true,
+            }}
+        });
+        let err = run(&def, json!({})).expect_err("fails");
+        assert_eq!(err.error, "S3.NoSuchKeyException");
+        assert_eq!(err.cause, "The specified key does not exist.");
+    }
+
+    #[test]
+    fn test_sdk_unregistered_service_fails_task() {
+        let def = json!({
+            "StartAt": "T",
+            "States": {"T": {"Type": "Task", "Resource": "arn:aws:states:::aws-sdk:nosuch:doIt", "End": true}}
+        });
+        let err = run(&def, json!({})).expect_err("no invoker");
+        assert_eq!(err.error, "States.TaskFailed");
+        assert_eq!(err.cause, "Unknown SDK integration: nosuch:doIt");
+    }
+
+    #[test]
+    fn test_task_timeout_seconds_bounds_a_sync_wait() {
+        sdk_fakes::register();
+        let def = json!({
+            "StartAt": "Wait",
+            "States": {"Wait": {
+                "Type": "Task",
+                "Resource": "arn:aws:states:::batch:submitJob.sync",
+                "Parameters": {"JobName": "stuck-1"},
+                "TimeoutSeconds": 1,
+                "Catch": [{"ErrorEquals": ["States.Timeout"], "ResultPath": "$.err", "Next": "Slow"}],
+                "End": true,
+            },
+            "Slow": {"Type": "Pass", "End": true}}
+        });
+        let out = run(&def, json!({})).expect("timeout is catchable");
+        assert_eq!(out["err"]["Error"], json!("States.Timeout"), "got {out}");
+    }
+
+    #[test]
+    fn test_task_timeout_seconds_path_resolves_from_input() {
+        sdk_fakes::register();
+        let def = json!({
+            "StartAt": "Wait",
+            "States": {"Wait": {
+                "Type": "Task",
+                "Resource": "arn:aws:states:::batch:submitJob.sync",
+                "Parameters": {"JobName": "stuck-2"},
+                "TimeoutSecondsPath": "$.limit",
+                "End": true,
+            }}
+        });
+        let err = run(&def, json!({"limit": 1})).expect_err("times out");
+        assert_eq!(err.error, "States.Timeout");
+    }
+
+    #[test]
+    fn test_intrinsic_failure_is_states_runtime() {
+        let def = json!({
+            "StartAt": "P",
+            "States": {"P": {"Type": "Pass", "Parameters": {"x.$": "States.ArrayGetItem($.v, 5)"}, "End": true}}
+        });
+        let err = run(&def, json!({"v": [1]})).expect_err("out of range");
+        assert_eq!(err.error, "States.Runtime");
+    }
+
+    #[test]
+    fn test_intrinsics_see_nested_context_and_result_selector() {
+        let def = json!({
+            "StartAt": "P",
+            "States": {"P": {
+                "Type": "Pass",
+                "Parameters": {"nested": {"name.$": "States.Format('run {}', $$.Execution.Name)"}},
+                "ResultSelector": {"joined.$": "States.Format('{}!', $.nested.name)"},
+                "End": true,
+            }}
+        });
+        assert_eq!(
+            run(&def, json!({})).unwrap(),
+            json!({"joined": "run tester!"})
         );
     }
 }

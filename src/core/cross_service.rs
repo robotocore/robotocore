@@ -47,6 +47,9 @@ pub fn register(handlers: &NativeHandlers) {
     if REGISTERED.set(()).is_err() {
         return;
     }
+    // Step Functions `aws-sdk:<service>:<action>` Task integrations.
+    crate::core::sfn_sdk::register(handlers);
+
     events::register_hook(
         "lambda",
         Arc::new(

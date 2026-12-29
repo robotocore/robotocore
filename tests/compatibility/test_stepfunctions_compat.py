@@ -1411,8 +1411,11 @@ class TestStepFunctionsSyncExecution:
         client = make_client("stepfunctions")
 
         def redirect_sync_endpoint(request, **kwargs):
-            if "sync-" in request.url:
-                request.url = request.url.replace("sync-localhost", "localhost")
+            # botocore injects the sync- host prefix for StartSyncExecution
+            # (api model hostPrefix). Strip it regardless of the endpoint's
+            # host instead of assuming `localhost` (portability rule).
+            if "//sync-" in request.url:
+                request.url = request.url.replace("//sync-", "//")
 
         client.meta.events.register("before-send.stepfunctions.*", redirect_sync_endpoint)
         return client
@@ -1617,3 +1620,217 @@ class TestStepFunctionsTestStateGapOp:
             "InvalidDefinition",
             "StateMachineDoesNotExist",
         )
+
+
+class TestStepFunctionsServiceIntegrations:
+    """aws-sdk:<service>:<action> and batch:submitJob.sync Task integrations."""
+
+    @pytest.fixture
+    def role_arn(self):
+        iam = make_client("iam")
+        name = f"sfn-integ-{uuid.uuid4().hex[:8]}"
+        role = iam.create_role(
+            RoleName=name,
+            AssumeRolePolicyDocument=json.dumps(
+                {
+                    "Version": "2012-10-17",
+                    "Statement": [
+                        {
+                            "Effect": "Allow",
+                            "Principal": {"Service": "states.amazonaws.com"},
+                            "Action": "sts:AssumeRole",
+                        }
+                    ],
+                }
+            ),
+        )
+        return role["Role"]["Arn"]
+
+    @pytest.fixture
+    def batch_infra(self):
+        batch = make_client("batch")
+        suffix = uuid.uuid4().hex[:8]
+        ce = f"integ-ce-{suffix}"
+        batch.create_compute_environment(
+            computeEnvironmentName=ce,
+            type="MANAGED",
+            computeResources={
+                "type": "FARGATE",
+                "maxvCpus": 2,
+                "subnets": ["subnet-12345"],
+                "securityGroupIds": ["sg-12345"],
+            },
+        )
+        ce_arn = batch.describe_compute_environments(computeEnvironments=[ce])[
+            "computeEnvironments"
+        ][0]["computeEnvironmentArn"]
+        jq = f"integ-jq-{suffix}"
+        batch.create_job_queue(
+            jobQueueName=jq,
+            priority=1,
+            computeEnvironmentOrder=[{"order": 1, "computeEnvironment": ce_arn}],
+        )
+        jd = f"integ-jd-{suffix}"
+        batch.register_job_definition(
+            jobDefinitionName=jd,
+            type="container",
+            containerProperties={"image": "busybox", "vcpus": 1, "memory": 128},
+        )
+        yield jq, f"{jd}:1"
+        batch.deregister_job_definition(jobDefinition=f"{jd}:1")
+        batch.delete_job_queue(jobQueue=jq)
+        batch.delete_compute_environment(computeEnvironment=ce)
+
+    def _run(self, sfn, role_arn, definition, input_doc, timeout=20):
+        import time
+
+        arn = sfn.create_state_machine(
+            name=f"integ-{uuid.uuid4().hex[:8]}",
+            definition=json.dumps(definition),
+            roleArn=role_arn,
+        )["stateMachineArn"]
+        try:
+            ex = sfn.start_execution(stateMachineArn=arn, input=json.dumps(input_doc))
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                desc = sfn.describe_execution(executionArn=ex["executionArn"])
+                if desc["status"] != "RUNNING":
+                    return desc
+                time.sleep(0.2)
+            pytest.fail("execution still RUNNING")
+        finally:
+            sfn.delete_state_machine(stateMachineArn=arn)
+
+    def _pipeline(self, queue, job_def, metric_ns):
+        return {
+            "StartAt": "ReadConfig",
+            "States": {
+                "ReadConfig": {
+                    "Type": "Task",
+                    "Resource": "arn:aws:states:::aws-sdk:s3:getObject",
+                    "Parameters": {"Bucket.$": "$.bucket", "Key.$": "$.key"},
+                    "ResultSelector": {"config.$": "States.StringToJson($.Body)"},
+                    "ResultPath": "$.read",
+                    "Catch": [
+                        {
+                            "ErrorEquals": ["S3.NoSuchKeyException"],
+                            "ResultPath": "$.error",
+                            "Next": "Missing",
+                        }
+                    ],
+                    "Next": "Enough?",
+                },
+                "Enough?": {
+                    "Type": "Choice",
+                    "Choices": [
+                        {
+                            "Variable": "$.read.config.items",
+                            "NumericGreaterThan": 0,
+                            "Next": "Process",
+                        }
+                    ],
+                    "Default": "Done",
+                },
+                "Process": {
+                    "Type": "Task",
+                    "Resource": "arn:aws:states:::batch:submitJob.sync",
+                    "Parameters": {
+                        "JobName": "process",
+                        "JobQueue": queue,
+                        "JobDefinition": job_def,
+                        "Parameters": {"items.$": "States.Format('{}', $.read.config.items)"},
+                    },
+                    "TimeoutSeconds": 30,
+                    "ResultSelector": {"status.$": "$.Status", "name.$": "$.JobName"},
+                    "ResultPath": "$.job",
+                    "Next": "Report",
+                },
+                "Report": {
+                    "Type": "Task",
+                    "Resource": "arn:aws:states:::aws-sdk:cloudwatch:putMetricData",
+                    "Parameters": {
+                        "Namespace": metric_ns,
+                        "MetricData": [
+                            {"MetricName": "Processed", "Value.$": "$.read.config.items"}
+                        ],
+                    },
+                    "ResultPath": None,
+                    "Next": "Done",
+                },
+                "Done": {"Type": "Succeed"},
+                "Missing": {
+                    "Type": "Fail",
+                    "Error": "ConfigMissing",
+                    "Cause": "no config object",
+                },
+            },
+        }
+
+    def test_s3_choice_batch_sync_cloudwatch_pipeline(self, role_arn, batch_infra):
+        sfn = make_client("stepfunctions")
+        s3 = make_client("s3")
+        cw = make_client("cloudwatch")
+        bucket = f"integ-{uuid.uuid4().hex[:10]}"
+        ns = f"Integ/{uuid.uuid4().hex[:8]}"
+        s3.create_bucket(Bucket=bucket)
+        s3.put_object(Bucket=bucket, Key="config.json", Body=json.dumps({"items": 3}))
+        queue, job_def = batch_infra
+
+        desc = self._run(
+            sfn,
+            role_arn,
+            self._pipeline(queue, job_def, ns),
+            {"bucket": bucket, "key": "config.json"},
+        )
+
+        assert desc["status"] == "SUCCEEDED", desc
+        out = json.loads(desc["output"])
+        assert out["read"]["config"] == {"items": 3}
+        assert out["job"]["status"] == "SUCCEEDED"
+        assert out["job"]["name"] == "process"
+        metrics = cw.list_metrics(Namespace=ns)["Metrics"]
+        assert [m["MetricName"] for m in metrics] == ["Processed"]
+
+    def test_missing_s3_object_is_caught_by_service_error_name(self, role_arn, batch_infra):
+        sfn = make_client("stepfunctions")
+        s3 = make_client("s3")
+        bucket = f"integ-{uuid.uuid4().hex[:10]}"
+        s3.create_bucket(Bucket=bucket)
+        queue, job_def = batch_infra
+
+        desc = self._run(
+            sfn,
+            role_arn,
+            self._pipeline(queue, job_def, "Integ/unused"),
+            {"bucket": bucket, "key": "absent.json"},
+        )
+
+        assert desc["status"] == "FAILED", desc
+        assert desc["error"] == "ConfigMissing"
+
+    def test_aws_sdk_sfn_list_executions(self, role_arn):
+        sfn = make_client("stepfunctions")
+        child = sfn.create_state_machine(
+            name=f"integ-child-{uuid.uuid4().hex[:8]}",
+            definition=json.dumps({"StartAt": "P", "States": {"P": {"Type": "Pass", "End": True}}}),
+            roleArn=role_arn,
+        )["stateMachineArn"]
+        try:
+            sfn.start_execution(stateMachineArn=child)
+            definition = {
+                "StartAt": "List",
+                "States": {
+                    "List": {
+                        "Type": "Task",
+                        "Resource": "arn:aws:states:::aws-sdk:sfn:listExecutions",
+                        "Parameters": {"StateMachineArn.$": "$.arn"},
+                        "ResultSelector": {"count.$": "States.ArrayLength($.Executions)"},
+                        "End": True,
+                    }
+                },
+            }
+            desc = self._run(sfn, role_arn, definition, {"arn": child})
+            assert desc["status"] == "SUCCEEDED", desc
+            assert json.loads(desc["output"]) == {"count": 1}
+        finally:
+            sfn.delete_state_machine(stateMachineArn=child)
