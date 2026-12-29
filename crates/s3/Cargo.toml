@@ -21,7 +21,7 @@ md5 = "0.8"
 crc32fast = "1.4"
 sha1 = "0.11"
 hex = "0.4"
-parking_lot = "0.12"
+parking_lot = "0.13"
 urlencoding = "2.1"
 sqs = { path = "../sqs" }
 # SNS topic targets publish through the events crate's hook registry (the
