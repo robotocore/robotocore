@@ -1411,8 +1411,11 @@ class TestStepFunctionsSyncExecution:
         client = make_client("stepfunctions")
 
         def redirect_sync_endpoint(request, **kwargs):
-            if "sync-" in request.url:
-                request.url = request.url.replace("sync-localhost", "localhost")
+            # botocore injects the sync- host prefix for StartSyncExecution
+            # (api model hostPrefix). Strip it regardless of the endpoint's
+            # host instead of assuming `localhost` (portability rule).
+            if "//sync-" in request.url:
+                request.url = request.url.replace("//sync-", "//")
 
         client.meta.events.register("before-send.stepfunctions.*", redirect_sync_endpoint)
         return client
@@ -1747,7 +1750,9 @@ class TestStepFunctionsServiceIntegrations:
                     "Resource": "arn:aws:states:::aws-sdk:cloudwatch:putMetricData",
                     "Parameters": {
                         "Namespace": metric_ns,
-                        "MetricData": [{"MetricName": "Processed", "Value.$": "$.read.config.items"}],
+                        "MetricData": [
+                            {"MetricName": "Processed", "Value.$": "$.read.config.items"}
+                        ],
                     },
                     "ResultPath": None,
                     "Next": "Done",
