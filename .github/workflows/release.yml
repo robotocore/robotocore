@@ -5,6 +5,14 @@ on:
     branches: [main]
     tags: ["v*"]
 
+# Serialize releases so concurrent merges to main don't compute the same CalVer
+# tag, clobber each other's Docker pushes, and fail on `git push origin v...`.
+# cancel-in-progress is false so an in-flight publish finishes cleanly while
+# GitHub Actions collapses any superseded pending runs into the latest commit.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 permissions:
   contents: write
   packages: write
@@ -92,13 +100,14 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             VERSION="${GITHUB_REF#refs/tags/v}"
           else
+            git fetch --tags origin
             BASE="$(date -u +%Y.%-m.%-d)"
-            EXISTING=$(git tag -l "v${BASE}" "v${BASE}.*" | wc -l | tr -d ' ')
-            if [ "$EXISTING" -eq 0 ]; then
-              VERSION="$BASE"
-            else
-              VERSION="${BASE}.${EXISTING}"
-            fi
+            VERSION="$BASE"
+            N=1
+            while git rev-parse -q --verify "refs/tags/v${VERSION}" >/dev/null; do
+              VERSION="${BASE}.${N}"
+              N=$((N + 1))
+            done
           fi
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
           echo "Releasing version: $VERSION"
