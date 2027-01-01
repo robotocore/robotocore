@@ -15,7 +15,7 @@
 # toolchain the running image carries, so those images serve the families
 # with NO docker daemon and no LAMBDA_EXECUTOR=docker needed.
 
-FROM rust:1.99-slim-bookworm AS builder
+FROM rust:1.101-slim-bookworm AS builder
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates pkg-config \
